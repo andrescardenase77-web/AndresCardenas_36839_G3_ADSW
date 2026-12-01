@@ -50,13 +50,13 @@ class EstudianteVista {
         console.log(mensaje);
     }
 
-    mostrarEstudiantes(estudiantes) {
+    mostrarEstudiantes(estudiantes, titulo = 'LISTA DE ESTUDIANTES', mensajeVacio = 'No existen estudiantes registrados.') {
         if (estudiantes.length === 0) {
-            console.log('No existen estudiantes registrados.');
+            console.log(mensajeVacio);
             return;
         }
 
-        console.log('\n===== LISTA DE ESTUDIANTES =====');
+        console.log(`\n===== ${titulo} =====`);
         estudiantes.forEach((estudiante) => {
             console.log('ID:', estudiante.id);
             console.log('Nombre:', estudiante.nombre);

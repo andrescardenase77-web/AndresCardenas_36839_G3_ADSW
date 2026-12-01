@@ -32,6 +32,10 @@ class RepositorioEstudiante {
         return this.raiz.obtenerEstudiantes();
     }
 
+    listarReprobados() {
+        return this.listarTodos().filter((e) => e.promedio !== null && e.promedio < 14);
+    }
+
     obtenerEstructura() {
         return this.raiz;
     }

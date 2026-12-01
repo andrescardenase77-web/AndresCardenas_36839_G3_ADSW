@@ -37,13 +37,13 @@ class EstudianteVista {
         console.log(mensaje);
     }
 
-    mostrarEstudiantes(estudiantes) {
+    mostrarEstudiantes(estudiantes, titulo = 'LISTA DE ESTUDIANTES', mensajeVacio = 'No existen estudiantes registrados.') {
         if (estudiantes.length === 0) {
-            console.log('No existen estudiantes registrados.');
+            console.log(mensajeVacio);
             return;
         }
 
-        console.log('\n===== LISTA DE ESTUDIANTES =====');
+        console.log(`\n===== ${titulo} =====`);
         estudiantes.forEach((estudiante) => {
             console.log('ID:', estudiante.id);
             console.log('Nombre:', estudiante.nombre);
@@ -97,7 +97,8 @@ class EstudianteVista {
             console.log('4. Editar estudiante');
             console.log('5. Eliminar estudiante');
             console.log('6. Ingresar notas a estudiante');
-            console.log('7. Salir');
+            console.log('7. Mostrar reporte de estudiantes reprobados');
+            console.log('8. Salir');
 
             opcion = (await this.solicitarDato('Seleccione una opción: ')).trim();
 
@@ -190,13 +191,22 @@ class EstudianteVista {
                     }
                     break;
                 }
-                case '7':
+                case '7': {
+                    const reprobados = this.mediador.consultarReprobados();
+                    this.mostrarEstudiantes(
+                        reprobados,
+                        'REPORTE DE ESTUDIANTES REPROBADOS',
+                        'No existen estudiantes reprobados registrados.'
+                    );
+                    break;
+                }
+                case '8':
                     this.mostrarMensaje('Saliendo del sistema...');
                     break;
                 default:
                     this.mostrarMensaje('Opción no válida.');
             }
-        } while (opcion !== '7');
+        } while (opcion !== '8');
 
         this.cerrar();
     }

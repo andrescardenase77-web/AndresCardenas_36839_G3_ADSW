@@ -22,6 +22,13 @@ class ColeccionEstudiantes {
         return new IteradorEstudiantes(this.estudiantes);
     }
 
+    crearIteradorReprobados() {
+        return new IteradorEstudiantes(
+            this.estudiantes,
+            (e) => e.promedio !== null && e.promedio < 14
+        );
+    }
+
     // Permite también recorrer la colección con for..of en JavaScript
     [Symbol.iterator]() {
         const iterador = this.crearIterador();

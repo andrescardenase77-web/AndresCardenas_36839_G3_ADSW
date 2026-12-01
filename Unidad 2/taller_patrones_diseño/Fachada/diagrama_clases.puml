@@ -24,6 +24,7 @@ package "datos" {
         +constructor()
         +guardar(estudiante: Estudiante): void
         +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
         +buscarPorId(id: String): Estudiante
         +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
         +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
@@ -62,6 +63,7 @@ package "fachada" {
         +mostrarMensaje(mensaje: String): void
         +registrarEstudiante(): Promise<void>
         +listarEstudiantes(): void
+        +mostrarReporteReprobados(): void
         +buscarEstudiante(): Promise<void>
         +editarEstudiante(): Promise<void>
         +ingresarNotasEstudiante(): Promise<void>

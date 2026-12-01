@@ -68,6 +68,15 @@ class SistemaEstudiantesFachada {
         this.vista.mostrarEstudiantes(estudiantes);
     }
 
+    mostrarReporteReprobados() {
+        const reprobados = this.repositorio.listarReprobados();
+        this.vista.mostrarEstudiantes(
+            reprobados,
+            'REPORTE DE ESTUDIANTES REPROBADOS',
+            'No existen estudiantes reprobados registrados.'
+        );
+    }
+
     async buscarEstudiante() {
         const id = (await this.vista.solicitarDato('Ingrese el ID: ')).trim();
         const estudiante = this.repositorio.buscarPorId(id);

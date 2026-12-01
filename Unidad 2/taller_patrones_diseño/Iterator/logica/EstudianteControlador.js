@@ -175,6 +175,16 @@ class EstudianteControlador {
         this.vista.mostrarResultadoNotas(estudiante);
     }
 
+    // MOSTRAR REPORTE DE ESTUDIANTES REPROBADOS USANDO ITERADOR FILTRADO
+    mostrarReporteReprobados() {
+        const iterador = this.repositorio.crearIteradorReprobados();
+        this.vista.mostrarEstudiantes(
+            iterador,
+            'REPORTE DE ESTUDIANTES REPROBADOS (Iterator)',
+            'No existen estudiantes reprobados registrados.'
+        );
+    }
+
     // ELIMINAR ESTUDIANTE (RF-03)
     async eliminarEstudiante() {
         const id = (await this.vista.solicitarDato('Ingrese el ID del estudiante: ')).trim();

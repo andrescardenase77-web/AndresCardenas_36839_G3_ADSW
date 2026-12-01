@@ -16,6 +16,10 @@ class RepositorioDecorador {
         return this.repositorio.listarTodos();
     }
 
+    listarReprobados() {
+        return this.repositorio.listarReprobados();
+    }
+
     buscarPorId(id) {
         return this.repositorio.buscarPorId(id);
     }

@@ -21,13 +21,13 @@ class EstudianteVista {
         console.log(mensaje);
     }
 
-    mostrarEstudiantes(iterador) {
+    mostrarEstudiantes(iterador, titulo = 'LISTA DE ESTUDIANTES (Iterator)', mensajeVacio = 'No existen estudiantes registrados.') {
         if (!iterador.hasNext()) {
-            console.log('No existen estudiantes registrados.');
+            console.log(mensajeVacio);
             return;
         }
 
-        console.log('\n===== LISTA DE ESTUDIANTES (Iterator) =====');
+        console.log(`\n===== ${titulo} =====`);
 
         while (iterador.hasNext()) {
             const estudiante = iterador.next();

@@ -31,6 +31,10 @@ class EstudianteMediator {
         throw new Error('Método consultarTodos() debe ser implementado por el mediador concreto.');
     }
 
+    consultarReprobados() {
+        throw new Error('Método consultarReprobados() debe ser implementado por el mediador concreto.');
+    }
+
     consultarPorId(id) {
         throw new Error('Método consultarPorId() debe ser implementado por el mediador concreto.');
     }

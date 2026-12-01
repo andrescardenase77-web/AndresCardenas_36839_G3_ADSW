@@ -26,8 +26,9 @@ async function menu() {
         console.log('4. Editar estudiante');
         console.log('5. Eliminar estudiante');
         console.log('6. Ingresar notas a estudiante');
-        console.log('7. Ver estadísticas de operaciones');
-        console.log('8. Salir');
+        console.log('7. Mostrar reporte de estudiantes reprobados');
+        console.log('8. Ver estadísticas de operaciones');
+        console.log('9. Salir');
 
         opcion = await vista.solicitarDato('Seleccione una opción: ');
 
@@ -58,10 +59,14 @@ async function menu() {
                 break;
 
             case '7':
-                vista.mostrarEstadisticas(repositorioDecorado.obtenerResumen());
+                controlador.mostrarReporteReprobados();
                 break;
 
             case '8':
+                vista.mostrarEstadisticas(repositorioDecorado.obtenerResumen());
+                break;
+
+            case '9':
                 vista.mostrarMensaje('Saliendo del sistema...');
                 break;
 
@@ -69,7 +74,7 @@ async function menu() {
                 vista.mostrarMensaje('Opción no válida.');
         }
 
-    } while (opcion !== '8');
+    } while (opcion !== '9');
 
     vista.cerrar();
 }

@@ -24,6 +24,7 @@ package "datos" {
         +constructor()
         +guardar(estudiante: Estudiante): void
         +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
         +buscarPorId(id: String): Estudiante | null
         +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
         +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
@@ -35,6 +36,7 @@ package "logica" {
     abstract class EstudianteMediator {
         +registrar(id: String, nombre: String, edad: String, email: String): Object
         +consultarTodos(): Estudiante[]
+        +consultarReprobados(): Estudiante[]
         +consultarPorId(id: String): Estudiante | null
         +modificar(id: String, nombre: String, edad: String, email: String): Object
         +registrarNotas(id: String, notaP1: String, notaP2: String, notaP3: String): Object
@@ -48,6 +50,7 @@ package "logica" {
         +validarNotas(notaP1: String, notaP2: String, notaP3: String): String | null
         +registrar(id: String, nombre: String, edad: String, email: String): Object
         +consultarTodos(): Estudiante[]
+        +consultarReprobados(): Estudiante[]
         +consultarPorId(id: String): Estudiante | null
         +modificar(id: String, nombre: String, edad: String, email: String): Object
         +registrarNotas(id: String, notaP1: String, notaP2: String, notaP3: String): Object

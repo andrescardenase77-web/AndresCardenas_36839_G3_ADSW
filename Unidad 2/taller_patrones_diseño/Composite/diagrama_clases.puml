@@ -48,6 +48,7 @@ package "datos" {
         +guardar(estudiante: Estudiante, idGrupoPadre: String): Boolean
         +guardarGrupo(grupo: GrupoEstudiantes, idGrupoPadre: String): Boolean
         +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
         +obtenerEstructura(): GrupoEstudiantes
         +buscarComponentePorId(id: String): ComponenteAcademico | null
         +buscarPorId(id: String): Estudiante | null
@@ -68,6 +69,7 @@ package "logica" {
         +crearEstudiante(): Promise<void>
         +crearGrupo(): Promise<void>
         +listarEstudiantes(): void
+        +mostrarReporteReprobados(): void
         +mostrarEstructura(): void
         +buscarEstudiante(): Promise<void>
         +editarEstudiante(): Promise<void>

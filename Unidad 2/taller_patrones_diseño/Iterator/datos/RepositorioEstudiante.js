@@ -10,6 +10,10 @@ class RepositorioEstudiante {
         return this.coleccion.crearIterador();
     }
 
+    crearIteradorReprobados() {
+        return this.coleccion.crearIteradorReprobados();
+    }
+
     guardar(estudiante) {
         if (this.buscarPorId(estudiante.id)) {
             return false;

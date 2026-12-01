@@ -138,6 +138,16 @@ class EstudianteControlador {
         this.vista.mostrarEstudiantes(estudiantes);
     }
 
+    // MOSTRAR REPORTE DE ESTUDIANTES REPROBADOS
+    mostrarReporteReprobados() {
+        const reprobados = this.repositorio.listarReprobados();
+        this.vista.mostrarEstudiantes(
+            reprobados,
+            'REPORTE DE ESTUDIANTES REPROBADOS',
+            'No existen estudiantes reprobados registrados.'
+        );
+    }
+
     // MOSTRAR ESTRUCTURA JERÁRQUICA (COMPOSITE)
     mostrarEstructura() {
         const raiz = this.repositorio.obtenerEstructura();

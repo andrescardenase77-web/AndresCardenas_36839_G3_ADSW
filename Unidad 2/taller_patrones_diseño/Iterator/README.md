@@ -27,10 +27,10 @@ En el taller CRUD original, `RepositorioEstudiante` accedía directamente al arr
 
 Al aplicar el patrón **Iterator** (adaptando la propuesta del informe de compañeros a nuestra arquitectura en 4 capas):
 1. **Modelo (`modelo/Estudiante.js`):** Incluye el campo `email` validado (`usuario@dominio.com`), las notas parciales (`notaP1`, `notaP2`, `notaP3`) y el promedio privado de solo lectura `#promedio` (máximo 2 decimales), que se calcula automáticamente al ingresar notas e informa si el estudiante aprobó (≥ 14) o reprobó (< 14).
-2. **Iterador Concreto (`datos/IteradorEstudiantes.js`):** Mantiene la posición actual del recorrido y expone `hasNext()`, `next()` y `reiniciar()`.
-3. **Colección Iterable (`datos/ColeccionEstudiantes.js`):** Encapsula el almacenamiento de los estudiantes y provee `crearIterador()` (además de soportar `Symbol.iterator` para `for..of`).
-4. **Repositorio (`datos/RepositorioEstudiante.js`):** Usa el iterador para verificar IDs duplicados, buscar por ID, listar, actualizar, registrar notas y eliminar sin depender directamente de métodos de arreglo.
-5. **Controlador y Vista (`logica/EstudianteControlador.js`, `presentacion/EstudianteVista.js`):** Valida el formato de `email` y las notas decimales entre 0 y 20 (en una opción independiente del menú que busca por ID), y al listar estudiantes el controlador solicita `repositorio.crearIterador()` para que la vista recorra los elementos mediante `while (iterador.hasNext())`.
+2. **Iterador Concreto (`datos/IteradorEstudiantes.js`):** Mantiene la posición actual del recorrido, soporta un filtro opcional y expone `hasNext()`, `next()` y `reiniciar()`.
+3. **Colección Iterable (`datos/ColeccionEstudiantes.js`):** Encapsula el almacenamiento de los estudiantes y provee `crearIterador()` y `crearIteradorReprobados()` (además de soportar `Symbol.iterator` para `for..of`).
+4. **Repositorio (`datos/RepositorioEstudiante.js`):** Usa el iterador para verificar IDs duplicados, buscar por ID, listar, actualizar, registrar notas, eliminar y entregar el iterador filtrado de reprobados sin depender directamente de métodos de arreglo.
+5. **Controlador y Vista (`logica/EstudianteControlador.js`, `presentacion/EstudianteVista.js`):** Valida inmediatamente cada campo ingresado (`email` y notas decimales entre 0 y 20) y, tanto al listar estudiantes como en la opción **Mostrar reporte de estudiantes reprobados**, obtiene el iterador correspondiente y la vista recorre los elementos mediante `while (iterador.hasNext())`.
 
 ### Ejecución
 ```bash

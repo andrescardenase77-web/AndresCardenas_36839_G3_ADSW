@@ -15,7 +15,8 @@ async function menu() {
         console.log('4. Editar estudiante');
         console.log('5. Eliminar estudiante');
         console.log('6. Ingresar notas a estudiante');
-        console.log('7. Salir');
+        console.log('7. Mostrar reporte de estudiantes reprobados');
+        console.log('8. Salir');
 
         opcion = await sistema.solicitarOpcion();
 
@@ -46,6 +47,10 @@ async function menu() {
                 break;
 
             case '7':
+                sistema.mostrarReporteReprobados();
+                break;
+
+            case '8':
                 sistema.mostrarMensaje('Saliendo del sistema...');
                 break;
 
@@ -53,7 +58,7 @@ async function menu() {
                 sistema.mostrarMensaje('Opción no válida.');
         }
 
-    } while (opcion !== '7');
+    } while (opcion !== '8');
 
     sistema.cerrar();
 }

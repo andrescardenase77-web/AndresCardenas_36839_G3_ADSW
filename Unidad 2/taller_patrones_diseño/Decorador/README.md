@@ -30,11 +30,11 @@ En el taller CRUD original, la clase `RepositorioEstudiante` se encarga únicame
 Si en un sistema real queremos agregar **auditoría (logs en consola)** y **métricas de uso (estadísticas de operaciones)** sin contaminar ni modificar `RepositorioEstudiante`, el patrón Decorador es la solución ideal:
 
 1. **Modelo (`modelo/Estudiante.js`):** Incluye el campo `email` validado (`usuario@dominio.com`), las notas parciales (`notaP1`, `notaP2`, `notaP3`) y el promedio privado de solo lectura `#promedio` (máximo 2 decimales), que se calcula automáticamente al ingresar notas y determina si el estudiante aprobó (≥ 14) o reprobó (< 14).
-2. **Componente Concreto (`datos/RepositorioEstudiante.js`):** Almacena los estudiantes y gestiona las operaciones CRUD junto con `registrarNotas(id, notaP1, notaP2, notaP3)`.
-3. **Decorador Base (`datos/decoradores/RepositorioDecorador.js`):** Recibe cualquier repositorio en su constructor e implementa exactamente los mismos métodos (incluyendo `registrarNotas`), delegándolos al objeto envuelto.
+2. **Componente Concreto (`datos/RepositorioEstudiante.js`):** Almacena los estudiantes y gestiona las operaciones CRUD junto con `registrarNotas(id, notaP1, notaP2, notaP3)` y `listarReprobados()`.
+3. **Decorador Base (`datos/decoradores/RepositorioDecorador.js`):** Recibe cualquier repositorio en su constructor e implementa exactamente los mismos métodos (incluyendo `registrarNotas` y `listarReprobados`), delegándolos al objeto envuelto.
 4. **Decoradores Concretos:**
-   - `LogRepositorioDecorador`: Registra en consola la hora y el detalle de cada operación (`GUARDAR`, `LISTAR`, `BUSCAR`, `ACTUALIZAR`, `REGISTRAR_NOTAS`, `ELIMINAR`).
-   - `EstadisticasRepositorioDecorador`: Contabiliza cuántas veces se ejecutó cada operación (incluyendo registros de notas) y expone `obtenerResumen()`.
+   - `LogRepositorioDecorador`: Registra en consola la hora y el detalle de cada operación (`GUARDAR`, `LISTAR`, `REPORTE_REPROBADOS`, `BUSCAR`, `ACTUALIZAR`, `REGISTRAR_NOTAS`, `ELIMINAR`).
+   - `EstadisticasRepositorioDecorador`: Contabiliza cuántas veces se ejecutó cada operación (incluyendo registros de notas y reportes de reprobados) y expone `obtenerResumen()`.
 5. **Transparencia para el Controlador (`logica/EstudianteControlador.js`):** El controlador recibe el repositorio ya decorado desde `index.js`, valida los datos (incluido `email` y notas decimales entre 0 y 20) y continúa llamando a los mismos métodos sin enterarse de que el repositorio fue extendido dinámicamente.
 
 ### Ejecución

@@ -22,6 +22,12 @@ class LogRepositorioDecorador extends RepositorioDecorador {
         return resultado;
     }
 
+    listarReprobados() {
+        const resultado = super.listarReprobados();
+        this.registrarLog('REPORTE_REPROBADOS', `Total reprobados=${resultado.length}`);
+        return resultado;
+    }
+
     buscarPorId(id) {
         const resultado = super.buscarPorId(id);
         this.registrarLog('BUSCAR', `ID=${id} (${resultado ? 'Encontrado' : 'No encontrado'})`);

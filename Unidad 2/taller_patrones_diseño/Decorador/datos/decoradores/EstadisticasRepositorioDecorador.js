@@ -11,6 +11,7 @@ class EstadisticasRepositorioDecorador extends RepositorioDecorador {
         this.estadisticas = {
             creaciones: 0,
             listados: 0,
+            reportesReprobados: 0,
             busquedas: 0,
             actualizaciones: 0,
             registrosNotas: 0,
@@ -26,6 +27,11 @@ class EstadisticasRepositorioDecorador extends RepositorioDecorador {
     listarTodos() {
         this.estadisticas.listados++;
         return super.listarTodos();
+    }
+
+    listarReprobados() {
+        this.estadisticas.reportesReprobados++;
+        return super.listarReprobados();
     }
 
     buscarPorId(id) {

@@ -24,6 +24,7 @@ package "datos" {
         +constructor()
         +guardar(estudiante: Estudiante): void
         +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
         +buscarPorId(id: String): Estudiante
         +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
         +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
@@ -36,6 +37,7 @@ package "datos" {
             +constructor(repositorio: RepositorioEstudiante)
             +guardar(estudiante: Estudiante): void
             +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
             +buscarPorId(id: String): Estudiante
             +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
             +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
@@ -46,6 +48,7 @@ package "datos" {
             +registrarLog(accion: String, detalle: String): void
             +guardar(estudiante: Estudiante): void
             +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
             +buscarPorId(id: String): Estudiante
             +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
             +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
@@ -57,6 +60,7 @@ package "datos" {
             +constructor(repositorio: RepositorioEstudiante)
             +guardar(estudiante: Estudiante): void
             +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
             +buscarPorId(id: String): Estudiante
             +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
             +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
@@ -75,6 +79,7 @@ package "logica" {
         +validarNotas(notaP1: String, notaP2: String, notaP3: String): String | null
         +crearEstudiante(): Promise<void>
         +listarEstudiantes(): void
+        +mostrarReporteReprobados(): void
         +buscarEstudiante(): Promise<void>
         +editarEstudiante(): Promise<void>
         +ingresarNotas(): Promise<void>

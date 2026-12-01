@@ -98,6 +98,11 @@ class EstudianteControlador extends EstudianteMediator {
         return this.repositorio.listarTodos();
     }
 
+    // REPORTE DE ESTUDIANTES REPROBADOS
+    consultarReprobados() {
+        return this.repositorio.listarReprobados();
+    }
+
     // BUSCAR ESTUDIANTE
     consultarPorId(id) {
         return this.repositorio.buscarPorId(id);

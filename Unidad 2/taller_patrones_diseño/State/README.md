@@ -35,7 +35,7 @@ Al aplicar el patrón **State** (adaptando la propuesta del informe de compañer
 2. **Estado Base (`presentacion/estados/EstadoFormulario.js`):** Define la interfaz común (`obtenerNombreEstado`, `esEdicion`, `idEditable`, `ejecutarAccionPrincipal`, `ejecutarEliminacion`).
 3. **Estado Nuevo (`presentacion/estados/EstadoNuevo.js`):** Permite registrar un nuevo estudiante con ID editable (validando `email`) y bloquea la eliminación directa hasta que se seleccione un registro.
 4. **Estado Edición (`presentacion/estados/EstadoEdicion.js`):** Bloquea el ID del estudiante seleccionado, redirige la acción principal a la actualización (sin permitir editar el promedio), habilita la eliminación y retorna automáticamente a `EstadoNuevo` al finalizar.
-5. **Contexto (`presentacion/EstudianteVista.js`):** Mantiene `this.estadoFormulario` y ofrece transiciones claras (`seleccionarEstudiante()` → `EstadoEdicion`, `limpiarSeleccion()` → `EstadoNuevo`), además de mostrar los resultados de calificaciones.
+5. **Contexto (`presentacion/EstudianteVista.js`):** Mantiene `this.estadoFormulario` y ofrece transiciones claras (`seleccionarEstudiante()` → `EstadoEdicion`, `limpiarSeleccion()` → `EstadoNuevo`), además de mostrar los resultados de calificaciones y el reporte de estudiantes reprobados.
 
 ### Ejecución
 ```bash

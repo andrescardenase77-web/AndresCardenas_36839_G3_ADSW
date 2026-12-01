@@ -115,6 +115,16 @@ class EstudianteControlador {
         this.vista.mostrarEstudiantes(estudiantes);
     }
 
+    // MOSTRAR REPORTE DE ESTUDIANTES REPROBADOS
+    mostrarReporteReprobados() {
+        const reprobados = this.repositorio.listarReprobados();
+        this.vista.mostrarEstudiantes(
+            reprobados,
+            'REPORTE DE ESTUDIANTES REPROBADOS',
+            'No existen estudiantes reprobados registrados.'
+        );
+    }
+
     // SELECCIONAR ESTUDIANTE (cambia la vista a EstadoEdicion)
     async seleccionarEstudiante() {
         const id = (await this.vista.solicitarDato('Ingrese el ID del estudiante a seleccionar: ')).trim();

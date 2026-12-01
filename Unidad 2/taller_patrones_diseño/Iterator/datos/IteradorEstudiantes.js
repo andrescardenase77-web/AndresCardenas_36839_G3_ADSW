@@ -1,6 +1,6 @@
 class IteradorEstudiantes {
-    constructor(estudiantes) {
-        this.estudiantes = estudiantes;
+    constructor(estudiantes, filtro = null) {
+        this.estudiantes = typeof filtro === 'function' ? estudiantes.filter(filtro) : estudiantes;
         this.posicion = 0;
     }
 

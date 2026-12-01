@@ -30,7 +30,7 @@ Al aplicar el patrón **Fachada**:
    - `datos/RepositorioEstudiante.js`: gestiona el almacenamiento en memoria y el registro de notas por ID.
    - `logica/ValidadorEstudiante.js`: centraliza las validaciones de datos (incluido el formato de `email` y las notas decimales entre 0 y 20) y reglas de negocio (como impedir eliminar menores de 18 años).
    - `presentacion/EstudianteVista.js`: maneja la entrada/salida por consola.
-2. **Fachada unificada (`fachada/SistemaEstudiantesFachada.js`):** Instancia y coordina los tres subsistemas internamente, exponiendo una interfaz limpia (`registrarEstudiante`, `listarEstudiantes`, `buscarEstudiante`, `editarEstudiante`, `ingresarNotasEstudiante`, `eliminarEstudiante`, `solicitarOpcion`, `mostrarMensaje`, `cerrar`).
+2. **Fachada unificada (`fachada/SistemaEstudiantesFachada.js`):** Instancia y coordina los tres subsistemas internamente, exponiendo una interfaz limpia (`registrarEstudiante`, `listarEstudiantes`, `mostrarReporteReprobados`, `buscarEstudiante`, `editarEstudiante`, `ingresarNotasEstudiante`, `eliminarEstudiante`, `solicitarOpcion`, `mostrarMensaje`, `cerrar`).
 3. **Cliente desacoplado (`index.js`):** Ahora solo importa `SistemaEstudiantesFachada`, desconociendo por completo cómo se validan, almacenan o muestran los estudiantes.
 
 ### Ejecución

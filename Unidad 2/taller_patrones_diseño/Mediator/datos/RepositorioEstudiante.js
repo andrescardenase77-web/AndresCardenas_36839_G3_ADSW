@@ -12,6 +12,10 @@ class RepositorioEstudiante {
         return this.estudiantes;
     }
 
+    listarReprobados() {
+        return this.estudiantes.filter((e) => e.promedio !== null && e.promedio < 14);
+    }
+
     buscarPorId(id) {
         return this.estudiantes.find(e => e.id === id) || null;
     }
