@@ -20,8 +20,12 @@ class RepositorioDecorador {
         return this.repositorio.buscarPorId(id);
     }
 
-    actualizar(id, nombre, edad) {
-        return this.repositorio.actualizar(id, nombre, edad);
+    actualizar(id, nombre, edad, email) {
+        return this.repositorio.actualizar(id, nombre, edad, email);
+    }
+
+    registrarNotas(id, notaP1, notaP2, notaP3) {
+        return this.repositorio.registrarNotas(id, notaP1, notaP2, notaP3);
     }
 
     eliminar(id) {

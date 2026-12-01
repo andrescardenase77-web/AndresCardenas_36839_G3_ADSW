@@ -12,7 +12,7 @@ class LogRepositorioDecorador extends RepositorioDecorador {
     }
 
     guardar(estudiante) {
-        this.registrarLog('GUARDAR', `ID=${estudiante.id}, Nombre=${estudiante.nombre}, Edad=${estudiante.edad}`);
+        this.registrarLog('GUARDAR', `ID=${estudiante.id}, Nombre=${estudiante.nombre}, Edad=${estudiante.edad}, Email=${estudiante.email}`);
         return super.guardar(estudiante);
     }
 
@@ -28,10 +28,16 @@ class LogRepositorioDecorador extends RepositorioDecorador {
         return resultado;
     }
 
-    actualizar(id, nombre, edad) {
-        const actualizado = super.actualizar(id, nombre, edad);
+    actualizar(id, nombre, edad, email) {
+        const actualizado = super.actualizar(id, nombre, edad, email);
         this.registrarLog('ACTUALIZAR', `ID=${id} (${actualizado ? 'Éxito' : 'Fallido'})`);
         return actualizado;
+    }
+
+    registrarNotas(id, notaP1, notaP2, notaP3) {
+        const registrado = super.registrarNotas(id, notaP1, notaP2, notaP3);
+        this.registrarLog('REGISTRAR_NOTAS', `ID=${id}, P1=${notaP1}, P2=${notaP2}, P3=${notaP3} (${registrado ? 'Éxito' : 'Fallido'})`);
+        return registrado;
     }
 
     eliminar(id) {

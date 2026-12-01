@@ -19,7 +19,8 @@ async function menu() {
         console.log('3. Seleccionar estudiante por ID (pasar a Modo Edición)');
         console.log('4. Eliminar estudiante seleccionado');
         console.log('5. Limpiar selección (volver a Modo Nuevo)');
-        console.log('6. Salir');
+        console.log('6. Ingresar notas a estudiante');
+        console.log('7. Salir');
 
         opcion = (await vista.solicitarDato('Seleccione una opción: ')).trim();
 
@@ -46,6 +47,10 @@ async function menu() {
                 break;
 
             case '6':
+                await controlador.ingresarNotas();
+                break;
+
+            case '7':
                 vista.mostrarMensaje('Saliendo del sistema...');
                 break;
 
@@ -53,7 +58,7 @@ async function menu() {
                 vista.mostrarMensaje('Opción no válida.');
         }
 
-    } while (opcion !== '6');
+    } while (opcion !== '7');
 
     vista.cerrar();
 }

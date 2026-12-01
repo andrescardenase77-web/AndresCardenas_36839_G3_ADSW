@@ -36,9 +36,10 @@ class Avion {
 En el taller CRUD original, `index.js` acoplaba manualmente la vista y el controlador, y si el sistema creciera con múltiples vistas (por ejemplo consola, web o ventana gráfica), cada vista tendría que conocer los detalles internos del controlador concreto y del repositorio.
 
 Al aplicar el patrón **Mediator** (adaptando la propuesta del informe de compañeros a nuestra arquitectura en 4 capas):
-1. **Interfaz / Clase Base Mediadora (`logica/EstudianteMediator.js`):** Define el contrato único de solicitudes CRUD (`registrar`, `consultarTodos`, `consultarPorId`, `modificar`, `eliminar`).
-2. **Mediador Concreto (`logica/EstudianteControlador.js`):** Extiende `EstudianteMediator`, centraliza las validaciones (RF-05), las reglas de negocio (como impedir eliminar menores de 18 años) y coordina las operaciones con `RepositorioEstudiante`.
-3. **Componente Vista (`presentacion/EstudianteVista.js`):** Recibe únicamente una referencia a `EstudianteMediator` y canaliza todas las acciones del usuario a través de él, sin depender del repositorio ni de la implementación concreta del controlador.
+1. **Modelo (`modelo/Estudiante.js`):** Incluye el campo `email` validado (`usuario@dominio.com`), las notas parciales (`notaP1`, `notaP2`, `notaP3`) y el promedio privado de solo lectura `#promedio` (máximo 2 decimales), que se calcula automáticamente al ingresar notas e informa si el estudiante aprobó (≥ 14) o reprobó (< 14).
+2. **Interfaz / Clase Base Mediadora (`logica/EstudianteMediator.js`):** Define el contrato único de solicitudes CRUD y de calificaciones (`registrar`, `consultarTodos`, `consultarPorId`, `modificar`, `registrarNotas`, `eliminar`).
+3. **Mediador Concreto (`logica/EstudianteControlador.js`):** Extiende `EstudianteMediator`, centraliza las validaciones (RF-05, formato de `email` y notas decimales entre 0 y 20), las reglas de negocio (como impedir eliminar menores de 18 años) y coordina las operaciones con `RepositorioEstudiante`.
+4. **Componente Vista (`presentacion/EstudianteVista.js`):** Recibe únicamente una referencia a `EstudianteMediator` y canaliza todas las acciones del usuario (incluido el ingreso de notas por ID desde el menú) a través de él, sin depender del repositorio ni de la implementación concreta del controlador.
 
 ### Ejecución
 ```bash

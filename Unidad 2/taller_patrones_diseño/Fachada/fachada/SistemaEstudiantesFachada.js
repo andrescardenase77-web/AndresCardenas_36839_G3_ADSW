@@ -24,24 +24,41 @@ class SistemaEstudiantesFachada {
         this.vista.mostrarMensaje(mensaje);
     }
 
-    async registrarEstudiante() {
-        const id = (await this.vista.solicitarDato('Ingrese el ID: ')).trim();
-
-        if (this.repositorio.buscarPorId(id)) {
-            this.vista.mostrarMensaje('El ID ya está registrado.');
-            return;
-        }
-
-        const nombre = (await this.vista.solicitarDato('Ingrese el nombre: ')).trim();
-        const edadTexto = (await this.vista.solicitarDato('Ingrese la edad: ')).trim();
-
-        const error = this.validador.validarDatos(id, nombre, edadTexto);
-        if (error) {
+    async solicitarDatoValido(mensaje, validador) {
+        while (true) {
+            const valor = (await this.vista.solicitarDato(mensaje)).trim();
+            const error = validador(valor);
+            if (!error) {
+                return valor;
+            }
             this.vista.mostrarMensaje(error);
-            return;
         }
+    }
 
-        const estudiante = new Estudiante(id, nombre, Number(edadTexto));
+    async registrarEstudiante() {
+        const id = await this.solicitarDatoValido(
+            'Ingrese el ID: ',
+            (v) => {
+                const error = this.validador.validarId(v);
+                if (error) return error;
+                if (this.repositorio.buscarPorId(v)) return 'Error: El ID ya está registrado.';
+                return null;
+            }
+        );
+        const nombre = await this.solicitarDatoValido(
+            'Ingrese el nombre: ',
+            (v) => this.validador.validarNombre(v)
+        );
+        const edadTexto = await this.solicitarDatoValido(
+            'Ingrese la edad: ',
+            (v) => this.validador.validarEdad(v)
+        );
+        const email = await this.solicitarDatoValido(
+            'Ingrese el email (usuario@dominio.com): ',
+            (v) => this.validador.validarEmail(v)
+        );
+
+        const estudiante = new Estudiante(id, nombre, Number(edadTexto), email);
         this.repositorio.guardar(estudiante);
         this.vista.mostrarMensaje('Estudiante registrado correctamente.');
     }
@@ -66,17 +83,47 @@ class SistemaEstudiantesFachada {
             return;
         }
 
-        const nombre = (await this.vista.solicitarDato('Nuevo nombre: ')).trim();
-        const edadTexto = (await this.vista.solicitarDato('Nueva edad: ')).trim();
+        const nombre = await this.solicitarDatoValido(
+            'Nuevo nombre: ',
+            (v) => this.validador.validarNombre(v)
+        );
+        const edadTexto = await this.solicitarDatoValido(
+            'Nueva edad: ',
+            (v) => this.validador.validarEdad(v)
+        );
+        const email = await this.solicitarDatoValido(
+            'Nuevo email (usuario@dominio.com): ',
+            (v) => this.validador.validarEmail(v)
+        );
 
-        const error = this.validador.validarDatos(id, nombre, edadTexto);
-        if (error) {
-            this.vista.mostrarMensaje(error);
+        this.repositorio.actualizar(id, nombre, Number(edadTexto), email);
+        this.vista.mostrarMensaje('Estudiante actualizado correctamente.');
+    }
+
+    async ingresarNotasEstudiante() {
+        const id = (await this.vista.solicitarDato('Ingrese el ID del estudiante: ')).trim();
+        const estudiante = this.repositorio.buscarPorId(id);
+
+        if (!estudiante) {
+            this.vista.mostrarMensaje('Estudiante no encontrado.');
             return;
         }
 
-        this.repositorio.actualizar(id, nombre, Number(edadTexto));
-        this.vista.mostrarMensaje('Estudiante actualizado correctamente.');
+        const notaP1Texto = await this.solicitarDatoValido(
+            'Ingrese la nota del Parcial 1 (0 - 20): ',
+            (v) => this.validador.validarNota(v, 'nota del parcial 1 (notaP1)')
+        );
+        const notaP2Texto = await this.solicitarDatoValido(
+            'Ingrese la nota del Parcial 2 (0 - 20): ',
+            (v) => this.validador.validarNota(v, 'nota del parcial 2 (notaP2)')
+        );
+        const notaP3Texto = await this.solicitarDatoValido(
+            'Ingrese la nota del Parcial 3 (0 - 20): ',
+            (v) => this.validador.validarNota(v, 'nota del parcial 3 (notaP3)')
+        );
+
+        this.repositorio.registrarNotas(id, Number(notaP1Texto), Number(notaP2Texto), Number(notaP3Texto));
+        this.vista.mostrarResultadoNotas(estudiante);
     }
 
     async eliminarEstudiante() {

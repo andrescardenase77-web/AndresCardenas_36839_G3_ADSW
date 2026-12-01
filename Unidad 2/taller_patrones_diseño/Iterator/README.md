@@ -26,10 +26,11 @@ while (iterador.hasNext()) {
 En el taller CRUD original, `RepositorioEstudiante` accedía directamente al arreglo interno `this.estudiantes` usando `.find()`, `.findIndex()` y devolviendo el arreglo crudo a la vista para que hiciera `.forEach()`. Si mañana cambiara la estructura de almacenamiento (por ejemplo a un `Map` o un árbol), habría que modificar el repositorio y la vista.
 
 Al aplicar el patrón **Iterator** (adaptando la propuesta del informe de compañeros a nuestra arquitectura en 4 capas):
-1. **Iterador Concreto (`datos/IteradorEstudiantes.js`):** Mantiene la posición actual del recorrido y expone `hasNext()`, `next()` y `reiniciar()`.
-2. **Colección Iterable (`datos/ColeccionEstudiantes.js`):** Encapsula el almacenamiento de los estudiantes y provee `crearIterador()` (además de soportar `Symbol.iterator` para `for..of`).
-3. **Repositorio (`datos/RepositorioEstudiante.js`):** Usa el iterador para verificar IDs duplicados, buscar por ID, listar, actualizar y eliminar sin depender directamente de métodos de arreglo.
-4. **Controlador y Vista (`logica/EstudianteControlador.js`, `presentacion/EstudianteVista.js`):** Al listar estudiantes, el controlador solicita `repositorio.crearIterador()` y la vista recorre los elementos mediante `while (iterador.hasNext())`, manteniéndose desacoplada de la colección interna.
+1. **Modelo (`modelo/Estudiante.js`):** Incluye el campo `email` validado (`usuario@dominio.com`), las notas parciales (`notaP1`, `notaP2`, `notaP3`) y el promedio privado de solo lectura `#promedio` (máximo 2 decimales), que se calcula automáticamente al ingresar notas e informa si el estudiante aprobó (≥ 14) o reprobó (< 14).
+2. **Iterador Concreto (`datos/IteradorEstudiantes.js`):** Mantiene la posición actual del recorrido y expone `hasNext()`, `next()` y `reiniciar()`.
+3. **Colección Iterable (`datos/ColeccionEstudiantes.js`):** Encapsula el almacenamiento de los estudiantes y provee `crearIterador()` (además de soportar `Symbol.iterator` para `for..of`).
+4. **Repositorio (`datos/RepositorioEstudiante.js`):** Usa el iterador para verificar IDs duplicados, buscar por ID, listar, actualizar, registrar notas y eliminar sin depender directamente de métodos de arreglo.
+5. **Controlador y Vista (`logica/EstudianteControlador.js`, `presentacion/EstudianteVista.js`):** Valida el formato de `email` y las notas decimales entre 0 y 20 (en una opción independiente del menú que busca por ID), y al listar estudiantes el controlador solicita `repositorio.crearIterador()` para que la vista recorra los elementos mediante `while (iterador.hasNext())`.
 
 ### Ejecución
 ```bash

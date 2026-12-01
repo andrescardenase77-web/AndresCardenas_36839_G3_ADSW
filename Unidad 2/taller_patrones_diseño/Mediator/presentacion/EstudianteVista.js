@@ -22,6 +22,17 @@ class EstudianteVista {
         });
     }
 
+    async solicitarDatoValido(mensaje, validador) {
+        while (true) {
+            const valor = (await this.solicitarDato(mensaje)).trim();
+            const error = validador(valor);
+            if (!error) {
+                return valor;
+            }
+            this.mostrarMensaje(error);
+        }
+    }
+
     mostrarMensaje(mensaje) {
         console.log(mensaje);
     }
@@ -37,6 +48,13 @@ class EstudianteVista {
             console.log('ID:', estudiante.id);
             console.log('Nombre:', estudiante.nombre);
             console.log('Edad:', estudiante.edad);
+            console.log('Email:', estudiante.email);
+            if (estudiante.promedio !== null) {
+                console.log(`Notas: P1=${estudiante.notaP1} | P2=${estudiante.notaP2} | P3=${estudiante.notaP3}`);
+                console.log(`Promedio: ${estudiante.promedio} (${estudiante.obtenerEstadoAcademico()})`);
+            } else {
+                console.log('Promedio: Sin notas registradas');
+            }
             console.log('---------------------------');
         });
     }
@@ -51,6 +69,21 @@ class EstudianteVista {
         console.log('ID:', estudiante.id);
         console.log('Nombre:', estudiante.nombre);
         console.log('Edad:', estudiante.edad);
+        console.log('Email:', estudiante.email);
+        if (estudiante.promedio !== null) {
+            console.log(`Notas: P1=${estudiante.notaP1} | P2=${estudiante.notaP2} | P3=${estudiante.notaP3}`);
+            console.log(`Promedio: ${estudiante.promedio} (${estudiante.obtenerEstadoAcademico()})`);
+        } else {
+            console.log('Promedio: Sin notas registradas');
+        }
+    }
+
+    mostrarResultadoNotas(estudiante) {
+        console.log('\n===== RESULTADO DE NOTAS =====');
+        console.log(`Estudiante: ${estudiante.nombre} (ID: ${estudiante.id})`);
+        console.log(`Nota P1: ${estudiante.notaP1} | Nota P2: ${estudiante.notaP2} | Nota P3: ${estudiante.notaP3}`);
+        console.log(`Promedio: ${estudiante.promedio}`);
+        console.log(`Estado: El estudiante ${estudiante.obtenerEstadoAcademico().toLowerCase()}.`);
     }
 
     async iniciar() {
@@ -63,16 +96,30 @@ class EstudianteVista {
             console.log('3. Buscar estudiante');
             console.log('4. Editar estudiante');
             console.log('5. Eliminar estudiante');
-            console.log('6. Salir');
+            console.log('6. Ingresar notas a estudiante');
+            console.log('7. Salir');
 
             opcion = (await this.solicitarDato('Seleccione una opción: ')).trim();
 
             switch (opcion) {
                 case '1': {
-                    const id = (await this.solicitarDato('Ingrese el ID: ')).trim();
-                    const nombre = (await this.solicitarDato('Ingrese el nombre: ')).trim();
-                    const edad = (await this.solicitarDato('Ingrese la edad: ')).trim();
-                    const resultado = this.mediador.registrar(id, nombre, edad);
+                    const id = await this.solicitarDatoValido(
+                        'Ingrese el ID: ',
+                        (v) => this.mediador.validarId(v, true)
+                    );
+                    const nombre = await this.solicitarDatoValido(
+                        'Ingrese el nombre: ',
+                        (v) => this.mediador.validarNombre(v)
+                    );
+                    const edad = await this.solicitarDatoValido(
+                        'Ingrese la edad: ',
+                        (v) => this.mediador.validarEdad(v)
+                    );
+                    const email = await this.solicitarDatoValido(
+                        'Ingrese el email (usuario@dominio.com): ',
+                        (v) => this.mediador.validarEmail(v)
+                    );
+                    const resultado = this.mediador.registrar(id, nombre, edad, email);
                     this.mostrarMensaje(resultado.mensaje);
                     break;
                 }
@@ -89,9 +136,24 @@ class EstudianteVista {
                 }
                 case '4': {
                     const id = (await this.solicitarDato('Ingrese el ID del estudiante: ')).trim();
-                    const nombre = (await this.solicitarDato('Nuevo nombre: ')).trim();
-                    const edad = (await this.solicitarDato('Nueva edad: ')).trim();
-                    const resultado = this.mediador.modificar(id, nombre, edad);
+                    const estudiante = this.mediador.consultarPorId(id);
+                    if (!estudiante) {
+                        this.mostrarMensaje('Estudiante no encontrado.');
+                        break;
+                    }
+                    const nombre = await this.solicitarDatoValido(
+                        'Nuevo nombre: ',
+                        (v) => this.mediador.validarNombre(v)
+                    );
+                    const edad = await this.solicitarDatoValido(
+                        'Nueva edad: ',
+                        (v) => this.mediador.validarEdad(v)
+                    );
+                    const email = await this.solicitarDatoValido(
+                        'Nuevo email (usuario@dominio.com): ',
+                        (v) => this.mediador.validarEmail(v)
+                    );
+                    const resultado = this.mediador.modificar(id, nombre, edad, email);
                     this.mostrarMensaje(resultado.mensaje);
                     break;
                 }
@@ -101,13 +163,40 @@ class EstudianteVista {
                     this.mostrarMensaje(resultado.mensaje);
                     break;
                 }
-                case '6':
+                case '6': {
+                    const id = (await this.solicitarDato('Ingrese el ID del estudiante: ')).trim();
+                    const estudiante = this.mediador.consultarPorId(id);
+                    if (!estudiante) {
+                        this.mostrarMensaje('Estudiante no encontrado.');
+                        break;
+                    }
+                    const notaP1 = await this.solicitarDatoValido(
+                        'Ingrese la nota del Parcial 1 (0 - 20): ',
+                        (v) => this.mediador.validarNota(v, 'nota del parcial 1 (notaP1)')
+                    );
+                    const notaP2 = await this.solicitarDatoValido(
+                        'Ingrese la nota del Parcial 2 (0 - 20): ',
+                        (v) => this.mediador.validarNota(v, 'nota del parcial 2 (notaP2)')
+                    );
+                    const notaP3 = await this.solicitarDatoValido(
+                        'Ingrese la nota del Parcial 3 (0 - 20): ',
+                        (v) => this.mediador.validarNota(v, 'nota del parcial 3 (notaP3)')
+                    );
+                    const resultado = this.mediador.registrarNotas(id, notaP1, notaP2, notaP3);
+                    if (resultado.exito) {
+                        this.mostrarResultadoNotas(resultado.estudiante);
+                    } else {
+                        this.mostrarMensaje(resultado.mensaje);
+                    }
+                    break;
+                }
+                case '7':
                     this.mostrarMensaje('Saliendo del sistema...');
                     break;
                 default:
                     this.mostrarMensaje('Opción no válida.');
             }
-        } while (opcion !== '6');
+        } while (opcion !== '7');
 
         this.cerrar();
     }

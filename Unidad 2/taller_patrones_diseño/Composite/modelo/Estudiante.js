@@ -6,14 +6,42 @@ const ComponenteAcademico = require('./ComponenteAcademico');
  */
 class Estudiante extends ComponenteAcademico {
 
-    constructor(id, nombre, edad) {
+    #promedio;
+
+    constructor(id, nombre, edad, email) {
         super(id, nombre);
         this.edad = edad;
+        this.email = email;
+        this.notaP1 = null;
+        this.notaP2 = null;
+        this.notaP3 = null;
+        this.#promedio = null;
+    }
+
+    get promedio() {
+        return this.#promedio;
+    }
+
+    ingresarNotas(notaP1, notaP2, notaP3) {
+        this.notaP1 = notaP1;
+        this.notaP2 = notaP2;
+        this.notaP3 = notaP3;
+        this.#promedio = Number(((notaP1 + notaP2 + notaP3) / 3).toFixed(2));
+    }
+
+    obtenerEstadoAcademico() {
+        if (this.#promedio === null) {
+            return 'Sin notas registradas';
+        }
+        return this.#promedio >= 14 ? 'Aprobó' : 'Reprobó';
     }
 
     mostrar(indentacion = 0) {
         const prefijo = '  '.repeat(indentacion);
-        console.log(`${prefijo}- [Estudiante] ID: ${this.id} | Nombre: ${this.nombre} | Edad: ${this.edad}`);
+        const infoPromedio = this.#promedio !== null
+            ? `Promedio: ${this.#promedio} (${this.obtenerEstadoAcademico()})`
+            : 'Promedio: Sin notas';
+        console.log(`${prefijo}- [Estudiante] ID: ${this.id} | Nombre: ${this.nombre} | Edad: ${this.edad} | Email: ${this.email} | ${infoPromedio}`);
     }
 
     contarEstudiantes() {

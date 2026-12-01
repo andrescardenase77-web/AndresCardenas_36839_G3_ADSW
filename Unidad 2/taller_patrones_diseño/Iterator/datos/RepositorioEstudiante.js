@@ -38,13 +38,23 @@ class RepositorioEstudiante {
         return null;
     }
 
-    actualizar(id, nombre, edad) {
+    actualizar(id, nombre, edad, email) {
         const estudiante = this.buscarPorId(id);
         if (!estudiante) {
             return false;
         }
         estudiante.nombre = nombre;
         estudiante.edad = edad;
+        estudiante.email = email;
+        return true;
+    }
+
+    registrarNotas(id, notaP1, notaP2, notaP3) {
+        const estudiante = this.buscarPorId(id);
+        if (!estudiante) {
+            return false;
+        }
+        estudiante.ingresarNotas(notaP1, notaP2, notaP3);
         return true;
     }
 

@@ -13,6 +13,7 @@ class EstadisticasRepositorioDecorador extends RepositorioDecorador {
             listados: 0,
             busquedas: 0,
             actualizaciones: 0,
+            registrosNotas: 0,
             eliminaciones: 0
         };
     }
@@ -32,10 +33,18 @@ class EstadisticasRepositorioDecorador extends RepositorioDecorador {
         return super.buscarPorId(id);
     }
 
-    actualizar(id, nombre, edad) {
-        const resultado = super.actualizar(id, nombre, edad);
+    actualizar(id, nombre, edad, email) {
+        const resultado = super.actualizar(id, nombre, edad, email);
         if (resultado) {
             this.estadisticas.actualizaciones++;
+        }
+        return resultado;
+    }
+
+    registrarNotas(id, notaP1, notaP2, notaP3) {
+        const resultado = super.registrarNotas(id, notaP1, notaP2, notaP3);
+        if (resultado) {
+            this.estadisticas.registrosNotas++;
         }
         return resultado;
     }

@@ -6,7 +6,15 @@ package "modelo" {
         +id: String
         +nombre: String
         +edad: Number
-        +constructor(id: String, nombre: String, edad: Number)
+        +email: String
+        +notaP1: Number | null
+        +notaP2: Number | null
+        +notaP3: Number | null
+        -promedio: Number | null
+        +constructor(id: String, nombre: String, edad: Number, email: String)
+        +get promedio(): Number | null
+        +ingresarNotas(notaP1: Number, notaP2: Number, notaP3: Number): void
+        +obtenerEstadoAcademico(): String
     }
 }
 
@@ -36,7 +44,8 @@ package "datos" {
         +guardar(estudiante: Estudiante): Boolean
         +listarTodos(): Estudiante[]
         +buscarPorId(id: String): Estudiante | null
-        +actualizar(id: String, nombre: String, edad: Number): Boolean
+        +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
+        +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
         +eliminar(id: String): Boolean
     }
 }
@@ -46,11 +55,13 @@ package "logica" {
         -vista: EstudianteVista
         -repositorio: RepositorioEstudiante
         +constructor(vista: EstudianteVista, repositorio: RepositorioEstudiante)
-        +validarDatos(id: String, nombre: String, edad: String): String | null
+        +validarDatos(id: String, nombre: String, edad: String, email: String): String | null
+        +validarNotas(notaP1: String, notaP2: String, notaP3: String): String | null
         +crearEstudiante(): Promise<void>
         +listarEstudiantes(): void
         +buscarEstudiante(): Promise<void>
         +editarEstudiante(): Promise<void>
+        +ingresarNotas(): Promise<void>
         +eliminarEstudiante(): Promise<void>
     }
 }
@@ -63,6 +74,7 @@ package "presentacion" {
         +mostrarMensaje(mensaje: String): void
         +mostrarEstudiantes(iterador: IteradorEstudiantes): void
         +mostrarEstudiante(estudiante: Estudiante): void
+        +mostrarResultadoNotas(estudiante: Estudiante): void
         +cerrar(): void
     }
 }

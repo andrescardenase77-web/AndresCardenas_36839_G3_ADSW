@@ -17,9 +17,10 @@ async function menu() {
         console.log('3. Buscar estudiante');
         console.log('4. Editar estudiante');
         console.log('5. Eliminar estudiante');
-        console.log('6. Crear grupo de estudiantes');
-        console.log('7. Mostrar estructura jerárquica');
-        console.log('8. Salir');
+        console.log('6. Ingresar notas a estudiante');
+        console.log('7. Crear grupo de estudiantes');
+        console.log('8. Mostrar estructura jerárquica');
+        console.log('9. Salir');
 
         opcion = await vista.solicitarDato('Seleccione una opción: ');
 
@@ -46,14 +47,18 @@ async function menu() {
                 break;
 
             case '6':
-                await controlador.crearGrupo();
+                await controlador.ingresarNotas();
                 break;
 
             case '7':
-                controlador.mostrarEstructura();
+                await controlador.crearGrupo();
                 break;
 
             case '8':
+                controlador.mostrarEstructura();
+                break;
+
+            case '9':
                 vista.mostrarMensaje('Saliendo del sistema...');
                 break;
 
@@ -61,7 +66,7 @@ async function menu() {
                 vista.mostrarMensaje('Opción no válida.');
         }
 
-    } while (opcion !== '8');
+    } while (opcion !== '9');
 
     vista.cerrar();
 }

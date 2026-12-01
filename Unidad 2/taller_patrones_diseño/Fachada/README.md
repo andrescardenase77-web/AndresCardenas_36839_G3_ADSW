@@ -26,10 +26,11 @@ En el taller CRUD original, el archivo cliente `index.js` debía importar, insta
 
 Al aplicar el patrón **Fachada**:
 1. **Subsistemas separados y enfocados:**
-   - `datos/RepositorioEstudiante.js`: gestiona el almacenamiento en memoria.
-   - `logica/ValidadorEstudiante.js`: centraliza las validaciones de datos y reglas de negocio (como impedir eliminar menores de 18 años).
+   - `modelo/Estudiante.js`: contiene el campo `email` validado (`usuario@dominio.com`), las notas parciales (`notaP1`, `notaP2`, `notaP3`) y el promedio privado de solo lectura `#promedio` (máximo 2 decimales), que no puede ser editado directamente por el usuario e informa si aprobó (≥ 14) o reprobó (< 14).
+   - `datos/RepositorioEstudiante.js`: gestiona el almacenamiento en memoria y el registro de notas por ID.
+   - `logica/ValidadorEstudiante.js`: centraliza las validaciones de datos (incluido el formato de `email` y las notas decimales entre 0 y 20) y reglas de negocio (como impedir eliminar menores de 18 años).
    - `presentacion/EstudianteVista.js`: maneja la entrada/salida por consola.
-2. **Fachada unificada (`fachada/SistemaEstudiantesFachada.js`):** Instancia y coordina los tres subsistemas internamente, exponiendo una interfaz limpia (`registrarEstudiante`, `listarEstudiantes`, `buscarEstudiante`, `editarEstudiante`, `eliminarEstudiante`, `solicitarOpcion`, `mostrarMensaje`, `cerrar`).
+2. **Fachada unificada (`fachada/SistemaEstudiantesFachada.js`):** Instancia y coordina los tres subsistemas internamente, exponiendo una interfaz limpia (`registrarEstudiante`, `listarEstudiantes`, `buscarEstudiante`, `editarEstudiante`, `ingresarNotasEstudiante`, `eliminarEstudiante`, `solicitarOpcion`, `mostrarMensaje`, `cerrar`).
 3. **Cliente desacoplado (`index.js`):** Ahora solo importa `SistemaEstudiantesFachada`, desconociendo por completo cómo se validan, almacenan o muestran los estudiantes.
 
 ### Ejecución

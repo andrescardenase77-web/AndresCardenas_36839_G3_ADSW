@@ -33,6 +33,13 @@ class EstudianteVista {
             console.log('ID:', estudiante.id);
             console.log('Nombre:', estudiante.nombre);
             console.log('Edad:', estudiante.edad);
+            console.log('Email:', estudiante.email);
+            if (estudiante.promedio !== null) {
+                console.log(`Notas: P1=${estudiante.notaP1} | P2=${estudiante.notaP2} | P3=${estudiante.notaP3}`);
+                console.log(`Promedio: ${estudiante.promedio} (${estudiante.obtenerEstadoAcademico()})`);
+            } else {
+                console.log('Promedio: Sin notas registradas');
+            }
             console.log('---------------------------');
         });
     }
@@ -47,6 +54,21 @@ class EstudianteVista {
         console.log('ID:', estudiante.id);
         console.log('Nombre:', estudiante.nombre);
         console.log('Edad:', estudiante.edad);
+        console.log('Email:', estudiante.email);
+        if (estudiante.promedio !== null) {
+            console.log(`Notas: P1=${estudiante.notaP1} | P2=${estudiante.notaP2} | P3=${estudiante.notaP3}`);
+            console.log(`Promedio: ${estudiante.promedio} (${estudiante.obtenerEstadoAcademico()})`);
+        } else {
+            console.log('Promedio: Sin notas registradas');
+        }
+    }
+
+    mostrarResultadoNotas(estudiante) {
+        console.log('\n===== RESULTADO DE NOTAS =====');
+        console.log(`Estudiante: ${estudiante.nombre} (ID: ${estudiante.id})`);
+        console.log(`Nota P1: ${estudiante.notaP1} | Nota P2: ${estudiante.notaP2} | Nota P3: ${estudiante.notaP3}`);
+        console.log(`Promedio: ${estudiante.promedio}`);
+        console.log(`Estado: El estudiante ${estudiante.obtenerEstadoAcademico().toLowerCase()}.`);
     }
 
     mostrarEstadisticas(resumen) {
@@ -55,6 +77,7 @@ class EstudianteVista {
         console.log('Listados:', resumen.listados);
         console.log('Búsquedas:', resumen.busquedas);
         console.log('Actualizaciones:', resumen.actualizaciones);
+        console.log('Registros de notas:', resumen.registrosNotas);
         console.log('Eliminaciones:', resumen.eliminaciones);
     }
 
