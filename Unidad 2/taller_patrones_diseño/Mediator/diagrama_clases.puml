@@ -1,0 +1,65 @@
+@startuml
+title Diagrama de Clases - CRUD de Estudiantes (Patrón Mediator)
+
+package "modelo" {
+    class Estudiante {
+        +id: String
+        +nombre: String
+        +edad: Number
+        +constructor(id: String, nombre: String, edad: Number)
+    }
+}
+
+package "datos" {
+    class RepositorioEstudiante {
+        -estudiantes: Estudiante[]
+        +constructor()
+        +guardar(estudiante: Estudiante): void
+        +listarTodos(): Estudiante[]
+        +buscarPorId(id: String): Estudiante | null
+        +actualizar(id: String, nombre: String, edad: Number): Boolean
+        +eliminar(id: String): Boolean
+    }
+}
+
+package "logica" {
+    abstract class EstudianteMediator {
+        +registrar(id: String, nombre: String, edad: String): Object
+        +consultarTodos(): Estudiante[]
+        +consultarPorId(id: String): Estudiante | null
+        +modificar(id: String, nombre: String, edad: String): Object
+        +eliminar(id: String): Object
+    }
+
+    class EstudianteControlador {
+        -repositorio: RepositorioEstudiante
+        +constructor(repositorio: RepositorioEstudiante)
+        +validarDatos(id: String, nombre: String, edad: String): String | null
+        +registrar(id: String, nombre: String, edad: String): Object
+        +consultarTodos(): Estudiante[]
+        +consultarPorId(id: String): Estudiante | null
+        +modificar(id: String, nombre: String, edad: String): Object
+        +eliminar(id: String): Object
+    }
+}
+
+package "presentacion" {
+    class EstudianteVista {
+        -mediador: EstudianteMediator
+        -rl: readline.Interface
+        +constructor(mediador: EstudianteMediator)
+        +solicitarDato(mensaje: String): Promise<String>
+        +mostrarMensaje(mensaje: String): void
+        +mostrarEstudiantes(estudiantes: Estudiante[]): void
+        +mostrarEstudiante(estudiante: Estudiante): void
+        +iniciar(): Promise<void>
+        +cerrar(): void
+    }
+}
+
+EstudianteControlador --|> EstudianteMediator
+EstudianteVista "1" --> "1" EstudianteMediator : comunica solicitudes a
+EstudianteControlador "1" --> "1" RepositorioEstudiante : coordina
+RepositorioEstudiante "1" o-- "0..*" Estudiante : almacena
+
+@enduml

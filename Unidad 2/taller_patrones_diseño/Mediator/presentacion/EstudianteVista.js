@@ -1,0 +1,120 @@
+const readline = require('readline');
+
+/**
+ * Componente Vista: solo conoce la interfaz EstudianteMediator y canaliza
+ * todas las solicitudes a través de él, sin acoplarse al repositorio ni al controlador concreto.
+ */
+class EstudianteVista {
+
+    constructor(mediador) {
+        this.mediador = mediador;
+        this.rl = readline.createInterface({
+            input: process.stdin,
+            output: process.stdout
+        });
+    }
+
+    solicitarDato(mensaje) {
+        return new Promise((resolve) => {
+            this.rl.question(mensaje, (respuesta) => {
+                resolve(respuesta);
+            });
+        });
+    }
+
+    mostrarMensaje(mensaje) {
+        console.log(mensaje);
+    }
+
+    mostrarEstudiantes(estudiantes) {
+        if (estudiantes.length === 0) {
+            console.log('No existen estudiantes registrados.');
+            return;
+        }
+
+        console.log('\n===== LISTA DE ESTUDIANTES =====');
+        estudiantes.forEach((estudiante) => {
+            console.log('ID:', estudiante.id);
+            console.log('Nombre:', estudiante.nombre);
+            console.log('Edad:', estudiante.edad);
+            console.log('---------------------------');
+        });
+    }
+
+    mostrarEstudiante(estudiante) {
+        if (!estudiante) {
+            console.log('Estudiante no encontrado.');
+            return;
+        }
+
+        console.log('\n===== ESTUDIANTE ENCONTRADO =====');
+        console.log('ID:', estudiante.id);
+        console.log('Nombre:', estudiante.nombre);
+        console.log('Edad:', estudiante.edad);
+    }
+
+    async iniciar() {
+        let opcion;
+
+        do {
+            console.log('\n===== CRUD DE ESTUDIANTES (PATRÓN MEDIATOR) =====');
+            console.log('1. Registrar estudiante');
+            console.log('2. Listar estudiantes');
+            console.log('3. Buscar estudiante');
+            console.log('4. Editar estudiante');
+            console.log('5. Eliminar estudiante');
+            console.log('6. Salir');
+
+            opcion = (await this.solicitarDato('Seleccione una opción: ')).trim();
+
+            switch (opcion) {
+                case '1': {
+                    const id = (await this.solicitarDato('Ingrese el ID: ')).trim();
+                    const nombre = (await this.solicitarDato('Ingrese el nombre: ')).trim();
+                    const edad = (await this.solicitarDato('Ingrese la edad: ')).trim();
+                    const resultado = this.mediador.registrar(id, nombre, edad);
+                    this.mostrarMensaje(resultado.mensaje);
+                    break;
+                }
+                case '2': {
+                    const estudiantes = this.mediador.consultarTodos();
+                    this.mostrarEstudiantes(estudiantes);
+                    break;
+                }
+                case '3': {
+                    const id = (await this.solicitarDato('Ingrese el ID: ')).trim();
+                    const estudiante = this.mediador.consultarPorId(id);
+                    this.mostrarEstudiante(estudiante);
+                    break;
+                }
+                case '4': {
+                    const id = (await this.solicitarDato('Ingrese el ID del estudiante: ')).trim();
+                    const nombre = (await this.solicitarDato('Nuevo nombre: ')).trim();
+                    const edad = (await this.solicitarDato('Nueva edad: ')).trim();
+                    const resultado = this.mediador.modificar(id, nombre, edad);
+                    this.mostrarMensaje(resultado.mensaje);
+                    break;
+                }
+                case '5': {
+                    const id = (await this.solicitarDato('Ingrese el ID del estudiante: ')).trim();
+                    const resultado = this.mediador.eliminar(id);
+                    this.mostrarMensaje(resultado.mensaje);
+                    break;
+                }
+                case '6':
+                    this.mostrarMensaje('Saliendo del sistema...');
+                    break;
+                default:
+                    this.mostrarMensaje('Opción no válida.');
+            }
+        } while (opcion !== '6');
+
+        this.cerrar();
+    }
+
+    cerrar() {
+        this.rl.close();
+    }
+}
+
+module.exports = EstudianteVista;
