@@ -1,0 +1,102 @@
+@startuml
+title Diagrama de Clases - CRUD de Estudiantes (Patrón Composite)
+
+package "modelo" {
+    abstract class ComponenteAcademico {
+        +id: String
+        +nombre: String
+        +constructor(id: String, nombre: String)
+        +mostrar(indentacion: Number): void
+        +contarEstudiantes(): Number
+        +buscarPorId(id: String): ComponenteAcademico | null
+        +obtenerEstudiantes(): Estudiante[]
+    }
+
+    class Estudiante {
+        +edad: Number
+        +email: String
+        +notaP1: Number | null
+        +notaP2: Number | null
+        +notaP3: Number | null
+        -promedio: Number | null
+        +constructor(id: String, nombre: String, edad: Number, email: String)
+        +get promedio(): Number | null
+        +ingresarNotas(notaP1: Number, notaP2: Number, notaP3: Number): void
+        +obtenerEstadoAcademico(): String
+        +mostrar(indentacion: Number): void
+        +contarEstudiantes(): Number
+        +buscarPorId(id: String): Estudiante | null
+        +obtenerEstudiantes(): Estudiante[]
+    }
+
+    class GrupoEstudiantes {
+        -hijos: ComponenteAcademico[]
+        +constructor(id: String, nombre: String)
+        +agregar(componente: ComponenteAcademico): void
+        +eliminar(id: String): Boolean
+        +mostrar(indentacion: Number): void
+        +contarEstudiantes(): Number
+        +buscarPorId(id: String): ComponenteAcademico | null
+        +obtenerEstudiantes(): Estudiante[]
+    }
+}
+
+package "datos" {
+    class RepositorioEstudiante {
+        -raiz: GrupoEstudiantes
+        +constructor()
+        +guardar(estudiante: Estudiante, idGrupoPadre: String): Boolean
+        +guardarGrupo(grupo: GrupoEstudiantes, idGrupoPadre: String): Boolean
+        +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
+        +obtenerEstructura(): GrupoEstudiantes
+        +buscarComponentePorId(id: String): ComponenteAcademico | null
+        +buscarPorId(id: String): Estudiante | null
+        +buscarGrupoPorId(id: String): GrupoEstudiantes | null
+        +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
+        +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
+        +eliminar(id: String): Boolean
+    }
+}
+
+package "logica" {
+    class EstudianteControlador {
+        -vista: EstudianteVista
+        -repositorio: RepositorioEstudiante
+        +constructor(vista: EstudianteVista, repositorio: RepositorioEstudiante)
+        +validarDatos(id: String, nombre: String, edad: String, email: String): String | null
+        +validarNotas(notaP1: String, notaP2: String, notaP3: String): String | null
+        +crearEstudiante(): Promise<void>
+        +crearGrupo(): Promise<void>
+        +listarEstudiantes(): void
+        +mostrarReporteReprobados(): void
+        +mostrarEstructura(): void
+        +buscarEstudiante(): Promise<void>
+        +editarEstudiante(): Promise<void>
+        +ingresarNotas(): Promise<void>
+        +eliminarEstudiante(): Promise<void>
+    }
+}
+
+package "presentacion" {
+    class EstudianteVista {
+        -rl: readline.Interface
+        +constructor()
+        +solicitarDato(mensaje: String): Promise<String>
+        +mostrarMensaje(mensaje: String): void
+        +mostrarEstudiantes(estudiantes: Estudiante[]): void
+        +mostrarEstructura(componenteRaiz: ComponenteAcademico): void
+        +mostrarEstudiante(estudiante: Estudiante): void
+        +mostrarResultadoNotas(estudiante: Estudiante): void
+        +cerrar(): void
+    }
+}
+
+Estudiante --|> ComponenteAcademico
+GrupoEstudiantes --|> ComponenteAcademico
+GrupoEstudiantes "1" o-- "0..*" ComponenteAcademico : contiene
+RepositorioEstudiante "1" *-- "1" GrupoEstudiantes : administra raíz
+EstudianteControlador "1" --> "1" RepositorioEstudiante : usa
+EstudianteControlador "1" --> "1" EstudianteVista : utiliza
+
+@enduml

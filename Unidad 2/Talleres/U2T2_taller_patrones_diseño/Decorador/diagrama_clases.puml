@@ -37,7 +37,7 @@ package "datos" {
             +constructor(repositorio: RepositorioEstudiante)
             +guardar(estudiante: Estudiante): void
             +listarTodos(): Estudiante[]
-        +listarReprobados(): Estudiante[]
+            +listarReprobados(): Estudiante[]
             +buscarPorId(id: String): Estudiante
             +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
             +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
@@ -48,7 +48,7 @@ package "datos" {
             +registrarLog(accion: String, detalle: String): void
             +guardar(estudiante: Estudiante): void
             +listarTodos(): Estudiante[]
-        +listarReprobados(): Estudiante[]
+            +listarReprobados(): Estudiante[]
             +buscarPorId(id: String): Estudiante
             +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
             +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
@@ -60,7 +60,7 @@ package "datos" {
             +constructor(repositorio: RepositorioEstudiante)
             +guardar(estudiante: Estudiante): void
             +listarTodos(): Estudiante[]
-        +listarReprobados(): Estudiante[]
+            +listarReprobados(): Estudiante[]
             +buscarPorId(id: String): Estudiante
             +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
             +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean

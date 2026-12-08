@@ -1,0 +1,91 @@
+@startuml
+title Diagrama de Clases - CRUD de Estudiantes (Patrón Mediator)
+
+package "modelo" {
+    class Estudiante {
+        +id: String
+        +nombre: String
+        +edad: Number
+        +email: String
+        +notaP1: Number | null
+        +notaP2: Number | null
+        +notaP3: Number | null
+        -promedio: Number | null
+        +constructor(id: String, nombre: String, edad: Number, email: String)
+        +get promedio(): Number | null
+        +ingresarNotas(notaP1: Number, notaP2: Number, notaP3: Number): void
+        +obtenerEstadoAcademico(): String
+    }
+}
+
+package "datos" {
+    class RepositorioEstudiante {
+        -estudiantes: Estudiante[]
+        +constructor()
+        +guardar(estudiante: Estudiante): void
+        +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
+        +buscarPorId(id: String): Estudiante | null
+        +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
+        +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
+        +eliminar(id: String): Boolean
+    }
+}
+
+package "logica" {
+    abstract class EstudianteMediator {
+        +validarId(id: String, verificarDuplicado: Boolean): String | null
+        +validarNombre(nombre: String): String | null
+        +validarEdad(edad: String): String | null
+        +validarEmail(email: String): String | null
+        +validarNota(nota: String, nombreParcial: String): String | null
+        +registrar(id: String, nombre: String, edad: String, email: String): Object
+        +consultarTodos(): Estudiante[]
+        +consultarReprobados(): Estudiante[]
+        +consultarPorId(id: String): Estudiante | null
+        +modificar(id: String, nombre: String, edad: String, email: String): Object
+        +registrarNotas(id: String, notaP1: String, notaP2: String, notaP3: String): Object
+        +eliminar(id: String): Object
+    }
+
+    class EstudianteControlador {
+        -repositorio: RepositorioEstudiante
+        +constructor(repositorio: RepositorioEstudiante)
+        +validarId(id: String, verificarDuplicado: Boolean): String | null
+        +validarNombre(nombre: String): String | null
+        +validarEdad(edad: String): String | null
+        +validarEmail(email: String): String | null
+        +validarNota(nota: String, nombreParcial: String): String | null
+        +validarDatos(id: String, nombre: String, edad: String, email: String): String | null
+        +validarNotas(notaP1: String, notaP2: String, notaP3: String): String | null
+        +registrar(id: String, nombre: String, edad: String, email: String): Object
+        +consultarTodos(): Estudiante[]
+        +consultarReprobados(): Estudiante[]
+        +consultarPorId(id: String): Estudiante | null
+        +modificar(id: String, nombre: String, edad: String, email: String): Object
+        +registrarNotas(id: String, notaP1: String, notaP2: String, notaP3: String): Object
+        +eliminar(id: String): Object
+    }
+}
+
+package "presentacion" {
+    class EstudianteVista {
+        -mediador: EstudianteMediator
+        -rl: readline.Interface
+        +constructor(mediador: EstudianteMediator)
+        +solicitarDato(mensaje: String): Promise<String>
+        +mostrarMensaje(mensaje: String): void
+        +mostrarEstudiantes(estudiantes: Estudiante[]): void
+        +mostrarEstudiante(estudiante: Estudiante): void
+        +mostrarResultadoNotas(estudiante: Estudiante): void
+        +iniciar(): Promise<void>
+        +cerrar(): void
+    }
+}
+
+EstudianteControlador --|> EstudianteMediator
+EstudianteVista "1" --> "1" EstudianteMediator : comunica solicitudes a
+EstudianteControlador "1" --> "1" RepositorioEstudiante : coordina
+RepositorioEstudiante "1" o-- "0..*" Estudiante : almacena
+
+@enduml

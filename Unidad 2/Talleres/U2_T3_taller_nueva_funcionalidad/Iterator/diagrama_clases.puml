@@ -1,0 +1,100 @@
+@startuml
+title Diagrama de Clases - CRUD de Estudiantes (Patrón Iterator)
+
+package "modelo" {
+    class Estudiante {
+        +id: String
+        +nombre: String
+        +edad: Number
+        +email: String
+        +notaP1: Number | null
+        +notaP2: Number | null
+        +notaP3: Number | null
+        -promedio: Number | null
+        +constructor(id: String, nombre: String, edad: Number, email: String)
+        +get promedio(): Number | null
+        +ingresarNotas(notaP1: Number, notaP2: Number, notaP3: Number): void
+        +obtenerEstadoAcademico(): String
+    }
+}
+
+package "datos" {
+    class IteradorEstudiantes {
+        -estudiantes: Estudiante[]
+        -posicion: Number
+        +constructor(estudiantes: Estudiante[], filtro: Function | null)
+        +hasNext(): Boolean
+        +next(): Estudiante
+        +reiniciar(): void
+    }
+
+    class ColeccionEstudiantes {
+        -estudiantes: Estudiante[]
+        +constructor(estudiantes: Estudiante[])
+        +agregar(estudiante: Estudiante): void
+        +eliminar(id: String): Boolean
+        +crearIterador(): IteradorEstudiantes
+        +crearIteradorReprobados(): IteradorEstudiantes
+        +[Symbol.iterator](): Iterator<Estudiante>
+    }
+
+    class RepositorioEstudiante {
+        -coleccion: ColeccionEstudiantes
+        +constructor()
+        +crearIterador(): IteradorEstudiantes
+        +crearIteradorReprobados(): IteradorEstudiantes
+        +guardar(estudiante: Estudiante): Boolean
+        +listarTodos(): Estudiante[]
+        +buscarPorId(id: String): Estudiante | null
+        +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
+        +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
+        +eliminar(id: String): Boolean
+    }
+}
+
+package "logica" {
+    class EstudianteControlador {
+        -vista: EstudianteVista
+        -repositorio: RepositorioEstudiante
+        +constructor(vista: EstudianteVista, repositorio: RepositorioEstudiante)
+        +validarId(id: String, verificarDuplicado: Boolean): String | null
+        +validarNombre(nombre: String): String | null
+        +validarEdad(edad: String): String | null
+        +validarEmail(email: String): String | null
+        +validarNota(nota: String, nombreParcial: String): String | null
+        +validarDatos(id: String, nombre: String, edad: String, email: String): String | null
+        +validarNotas(notaP1: String, notaP2: String, notaP3: String): String | null
+        +solicitarDatoValido(mensaje: String, validador: Function): Promise<String>
+        +crearEstudiante(): Promise<void>
+        +listarEstudiantes(): void
+        +buscarEstudiante(): Promise<void>
+        +editarEstudiante(): Promise<void>
+        +ingresarNotas(): Promise<void>
+        +mostrarReporteReprobados(): void
+        +eliminarEstudiante(): Promise<void>
+    }
+}
+
+package "presentacion" {
+    class EstudianteVista {
+        -rl: readline.Interface
+        +constructor()
+        +solicitarDato(mensaje: String): Promise<String>
+        +mostrarMensaje(mensaje: String): void
+        +mostrarEstudiantes(iterador: IteradorEstudiantes, titulo: String, mensajeVacio: String): void
+        +mostrarEstudiante(estudiante: Estudiante): void
+        +mostrarResultadoNotas(estudiante: Estudiante): void
+        +cerrar(): void
+    }
+}
+
+ColeccionEstudiantes "1" o-- "0..*" Estudiante : contiene
+ColeccionEstudiantes ..> IteradorEstudiantes : crea
+IteradorEstudiantes --> Estudiante : recorre
+RepositorioEstudiante "1" *-- "1" ColeccionEstudiantes : administra
+RepositorioEstudiante ..> IteradorEstudiantes : usa para buscar/listar
+EstudianteControlador "1" --> "1" RepositorioEstudiante : usa
+EstudianteControlador "1" --> "1" EstudianteVista : utiliza
+EstudianteVista ..> IteradorEstudiantes : recorre al mostrar
+
+@enduml

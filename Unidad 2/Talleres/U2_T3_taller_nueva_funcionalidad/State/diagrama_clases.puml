@@ -1,0 +1,104 @@
+@startuml
+title Diagrama de Clases - CRUD de Estudiantes (Patrón State)
+
+package "modelo" {
+    class Estudiante {
+        +id: String
+        +nombre: String
+        +edad: Number
+        +email: String
+        +notaP1: Number | null
+        +notaP2: Number | null
+        +notaP3: Number | null
+        -promedio: Number | null
+        +constructor(id: String, nombre: String, edad: Number, email: String)
+        +get promedio(): Number | null
+        +ingresarNotas(notaP1: Number, notaP2: Number, notaP3: Number): void
+        +obtenerEstadoAcademico(): String
+    }
+}
+
+package "datos" {
+    class RepositorioEstudiante {
+        -estudiantes: Estudiante[]
+        +constructor()
+        +guardar(estudiante: Estudiante): void
+        +listarTodos(): Estudiante[]
+        +listarReprobados(): Estudiante[]
+        +buscarPorId(id: String): Estudiante | null
+        +actualizar(id: String, nombre: String, edad: Number, email: String): Boolean
+        +registrarNotas(id: String, notaP1: Number, notaP2: Number, notaP3: Number): Boolean
+        +eliminar(id: String): Boolean
+    }
+}
+
+package "logica" {
+    class EstudianteControlador {
+        -vista: EstudianteVista
+        -repositorio: RepositorioEstudiante
+        +constructor(vista: EstudianteVista, repositorio: RepositorioEstudiante)
+        +validarDatos(id: String, nombre: String, edad: String, email: String): String | null
+        +validarNotas(notaP1: String, notaP2: String, notaP3: String): String | null
+        +crearEstudiante(): Promise<Boolean>
+        +listarEstudiantes(): void
+        +mostrarReporteReprobados(): void
+        +seleccionarEstudiante(): Promise<void>
+        +editarEstudiantePorId(id: String): Promise<Boolean>
+        +ingresarNotas(): Promise<Boolean>
+        +eliminarEstudiantePorId(id: String): Boolean
+    }
+}
+
+package "presentacion" {
+    class EstudianteVista {
+        -rl: readline.Interface
+        -estadoFormulario: EstadoFormulario
+        +constructor()
+        +cambiarEstado(nuevoEstado: EstadoFormulario): void
+        +seleccionarEstudiante(estudiante: Estudiante): void
+        +limpiarSeleccion(): void
+        +obtenerEstadoActual(): EstadoFormulario
+        +solicitarDato(mensaje: String): Promise<String>
+        +mostrarMensaje(mensaje: String): void
+        +mostrarEstudiantes(estudiantes: Estudiante[]): void
+        +mostrarEstudiante(estudiante: Estudiante): void
+        +mostrarResultadoNotas(estudiante: Estudiante): void
+        +cerrar(): void
+    }
+
+    package "estados" {
+        abstract class EstadoFormulario {
+            +obtenerNombreEstado(): String
+            +esEdicion(): Boolean
+            +idEditable(): Boolean
+            +ejecutarAccionPrincipal(vista: EstudianteVista, controlador: EstudianteControlador): Promise<void>
+            +ejecutarEliminacion(vista: EstudianteVista, controlador: EstudianteControlador): Promise<void>
+        }
+
+        class EstadoNuevo {
+            +obtenerNombreEstado(): String
+            +esEdicion(): Boolean
+            +ejecutarAccionPrincipal(vista: EstudianteVista, controlador: EstudianteControlador): Promise<void>
+            +ejecutarEliminacion(vista: EstudianteVista): Promise<void>
+        }
+
+        class EstadoEdicion {
+            -estudianteSeleccionado: Estudiante
+            +constructor(estudianteSeleccionado: Estudiante)
+            +obtenerNombreEstado(): String
+            +esEdicion(): Boolean
+            +ejecutarAccionPrincipal(vista: EstudianteVista, controlador: EstudianteControlador): Promise<void>
+            +ejecutarEliminacion(vista: EstudianteVista, controlador: EstudianteControlador): Promise<void>
+        }
+    }
+}
+
+EstadoNuevo --|> EstadoFormulario
+EstadoEdicion --|> EstadoFormulario
+EstadoEdicion "1" --> "1" Estudiante : edita
+EstudianteVista "1" o--> "1" EstadoFormulario : estado actual
+EstudianteControlador "1" --> "1" RepositorioEstudiante : usa
+EstudianteControlador "1" --> "1" EstudianteVista : actualiza
+RepositorioEstudiante "1" o-- "0..*" Estudiante : almacena
+
+@enduml
