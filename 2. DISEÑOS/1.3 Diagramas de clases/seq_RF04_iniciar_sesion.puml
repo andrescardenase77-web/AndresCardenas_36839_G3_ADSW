@@ -1,0 +1,166 @@
+@startuml
+/'
+Archivo: seq_RF04_iniciar_sesion.puml
+Versión: v1.0 | Fecha: 2026-12-09 | Autor: Andrés Cárdenas (Equipo G3: Cárdenas, Bohórquez, Benalcázar)
+Trazabilidad: SCRUM-9 (SCRUM-27..SCRUM-30) -> RF-04 -> CU-01.1 Iniciar sesión -> Sprint 1
+Patrones aplicados:
+  - Fachada: AutenticacionFachada (evolución de ControlAutenticacion en CU01_AccederSistema.puml)
+  - Decorador: AuditoriaUsuarioDecorador envuelve RepositorioUsuario (RNF-11)
+Criterios cubiertos: CA-01, CA-02, CA-03, CA-04, CA-05 y flujos 4.a, 4.b, 4.c, 4.d, 7.a, 7.b, 8.a
+'/
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Usuario del sistema" as Actor
+boundary "PantallaLogin\n<<boundary>>" as Vista
+control "AutenticacionFachada\n<<facade / control>>" as Fachada
+participant "ValidadorCredenciales\n<<logic>>" as Validador
+participant "ServicioHash\n<<logic / RNF-15>>" as Hash
+participant "GestorSesionPermisos\n<<logic / FMT-01>>" as Permisos
+participant "AuditoriaUsuarioDecorador\n<<decorator / RNF-11>>" as Auditor
+database "RepositorioUsuario\n<<repository>>" as Repo
+entity "Usuario\n<<entity>>" as Usuario
+entity "Sesion\n<<entity>>" as Sesion
+
+Actor -> Vista : ingresa correo y contraseña\ny solicita iniciar sesión
+activate Vista
+Vista -> Vista : capturarCredenciales()
+Vista -> Fachada : POST /api/auth/login\niniciarSesion(correo, contrasena)
+activate Fachada
+
+Fachada -> Validador : validarCamposLogin(correo, contrasena)
+activate Validador
+Validador --> Fachada : resultadoValidacion (correoNormalizado)
+deactivate Validador
+
+alt Flujo 4.a / 4.b: Campos obligatorios incompletos o formato de correo inválido (FMT-03)
+    Fachada --> Vista : 400 { exito: false, erroresCampos, mensaje }
+    Vista -> Vista : mostrarResultado(erroresCampos)
+    Vista --> Actor : muestra errores por campo\nconservando datos válidos (RNF-02)
+else Datos de entrada con formato válido
+    Fachada -> Auditor : buscarPorCorreo(correoNormalizado)
+    activate Auditor
+    Auditor -> Repo : buscarPorCorreo(correoNormalizado)
+    activate Repo
+    Repo --> Auditor : usuario : Usuario | null
+    deactivate Repo
+    Auditor --> Fachada : usuario
+    deactivate Auditor
+
+    alt Cuenta inexistente o estado != Activo (Flujo 4.c / CA-02)
+        Fachada -> Auditor : registrarEventoAuditoria(INTENTO_ACCESO_FALLIDO)
+        activate Auditor
+        Auditor --> Fachada : evento registrado
+        deactivate Auditor
+        Fachada --> Vista : 401 { exito: false,\nmensaje: "El correo electrónico o la contraseña son incorrectos." }
+        Vista -> Vista : mostrarResultado(mensaje)
+        Vista --> Actor : mensaje genérico sin revelar qué dato falló
+    else Cuenta activa encontrada
+        Fachada -> Usuario : estaBloqueado(ahora)
+        activate Usuario
+        Usuario --> Fachada : bloqueado : boolean
+        deactivate Usuario
+
+        alt Flujo 4.d: Cuenta bloqueada temporalmente (FMT-02 / CA-03)
+            Fachada -> Auditor : registrarEventoAuditoria(INTENTO_ACCESO_CUENTA_BLOQUEADA)
+            activate Auditor
+            Auditor --> Fachada : evento registrado
+            deactivate Auditor
+            Fachada --> Vista : 423 { exito: false, codigo: CUENTA_BLOQUEADA, minutosRestantes }
+            Vista -> Vista : mostrarResultado(mensajeBloqueo)
+            Vista --> Actor : informa bloqueo temporal e indicaciones FMT-02
+        else Cuenta no bloqueada
+            Fachada -> Hash : verificarContrasena(contrasena, usuario.contrasenaHash)
+            activate Hash
+            Hash --> Fachada : contrasenaValida : boolean
+            deactivate Hash
+
+            alt Flujo 4.c: Contraseña incorrecta (CA-02 / CA-03)
+                Fachada -> Auditor : registrarIntentoFallido(usuario, {MAX=3, MIN=15})
+                activate Auditor
+                Auditor -> Repo : registrarIntentoFallido(usuario, politica)
+                activate Repo
+                Repo --> Auditor : usuarioActualizado : Usuario
+                deactivate Repo
+                Auditor -> Auditor : registrarEventoAuditoria(\nINTENTO_ACCESO_FALLIDO o\nBLOQUEO_CUENTA_INTENTOS_FALLIDOS)
+                Auditor --> Fachada : usuarioActualizado
+                deactivate Auditor
+
+                alt usuarioActualizado.estaBloqueado() == true (CA-03: 3 intentos -> 15 min)
+                    Fachada --> Vista : 423 { exito: false, codigo: CUENTA_BLOQUEADA }
+                    Vista -> Vista : mostrarResultado(mensajeBloqueo15Min)
+                    Vista --> Actor : informa bloqueo temporal de 15 minutos
+                else Intentos < 3 (CA-02)
+                    Fachada --> Vista : 401 { exito: false,\nmensaje: "El correo electrónico o la contraseña son incorrectos." }
+                    Vista -> Vista : mostrarResultado(mensajeGenerico)
+                    Vista --> Actor : error genérico (sin crear sesión)
+                end
+            else Contraseña correcta
+                Fachada -> Permisos : esPerfilActivo(usuario.perfil)
+                activate Permisos
+                Permisos --> Fachada : perfilActivo : boolean
+                deactivate Permisos
+
+                alt Flujo 8.a: Usuario sin perfil activo
+                    Fachada -> Auditor : registrarEventoAuditoria(INTENTO_ACCESO_SIN_PERFIL)
+                    activate Auditor
+                    Auditor --> Fachada : evento registrado
+                    deactivate Auditor
+                    Fachada --> Vista : 403 { exito: false, codigo: SIN_PERFIL_ACTIVO }
+                    Vista --> Actor : informa que no posee perfil activo asignado
+                else Perfil activo válido
+                    Fachada -> Permisos : construirSesion(usuario)
+                    activate Permisos
+                    create Sesion
+                    Permisos -> Sesion : new Sesion(idSesion, perfil, permisos,\nrestringidaCambioPassword)
+                    Permisos --> Fachada : sesion : Sesion
+                    deactivate Permisos
+
+                    Fachada -> Auditor : crearSesion(sesion)
+                    activate Auditor
+                    Auditor -> Repo : crearSesion(sesion)
+                    activate Repo
+
+                    alt Flujo 7.b / CA-05: Error al crear sesión en BD
+                        Repo --x Auditor : Error de persistencia
+                        deactivate Repo
+                        Auditor -> Auditor : registrarEventoAuditoria(ERROR_CREACION_SESION)
+                        Auditor --x Fachada : Error
+                        deactivate Auditor
+                        Fachada -> Fachada : invalida datos temporales de sesión
+                        Fachada --> Vista : 500 { exito: false, codigo: ERROR_CREACION_SESION }
+                        Vista --> Actor : informa imposibilidad de iniciar sesión\n(sin acceso ni sesión parcial)
+                    else Sesión persistida correctamente
+                        Repo --> Auditor : sesionCreada : Sesion
+                        Auditor -> Auditor : registrarEventoAuditoria(\nINICIO_SESION_EXITOSO o\nINICIO_SESION_RESTRINGIDO)
+                        Auditor --> Fachada : sesionCreada
+
+                        Fachada -> Auditor : restablecerIntentosFallidos(usuario)
+                        activate Auditor
+                        Auditor -> Repo : restablecerIntentosFallidos(usuario)
+                        activate Repo
+                        Repo --> Auditor : usuarioRestablecido
+                        deactivate Repo
+                        Auditor --> Fachada : usuarioRestablecido
+                        deactivate Auditor
+
+                        alt Flujo 7.a / CA-04: usuario.contrasenaTemporal == true
+                            Fachada --> Vista : 200 { exito: true, sesion(restringida=true),\nredirigirA: "/cambiar-password.html" }
+                            Vista --> Actor : redirige obligatoriamente a Cambiar contraseña\n(demás funciones deshabilitadas)
+                        else Flujo normal / CA-01: Inicio de sesión correcto
+                            Fachada --> Vista : 200 { exito: true, sesion(permisos FMT-01),\nredirigirA: "/panel.html" }
+                            Vista --> Actor : accede al panel principal con únicamente\nlas funciones autorizadas para su perfil
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+deactivate Fachada
+deactivate Vista
+@enduml

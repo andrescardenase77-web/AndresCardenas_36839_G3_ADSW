@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panel Principal | SIC - CEPEIGE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="barra-institucional">
+      <div class="barra-contenido">
+        <div class="marca-cepeige">
+          <div class="marca-insignia" aria-hidden="true">SIC</div>
+          <div class="marca-textos">
+            <span class="marca-titulo">CEPEIGE — Panel Principal</span>
+            <span class="marca-subtitulo">Sistema de Inscripción a Cursos</span>
+          </div>
+        </div>
+
+        <div class="barra-acciones">
+          <div class="usuario-resumen">
+            <span id="panel-usuario-correo" class="usuario-correo">Cargando...</span>
+            <span id="panel-usuario-perfil" class="insignia-perfil">Perfil</span>
+          </div>
+          <a href="/cambiar-password.html" id="btn-cambiar-password" class="btn btn-barra">
+            Cambiar contraseña
+          </a>
+          <button type="button" id="btn-cerrar-sesion" class="btn btn-primario">
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="contenedor-principal">
+      <div id="alerta-panel" class="alerta" role="alert" aria-live="polite"></div>
+
+      <section class="encabezado-panel" aria-labelledby="titulo-panel">
+        <div>
+          <h1 id="titulo-panel">Bienvenido al Sistema de Inscripción a Cursos</h1>
+          <p id="subtitulo-panel">
+            A continuación se muestran únicamente las funciones habilitadas para su perfil institucional (FMT-01).
+          </p>
+        </div>
+        <a href="/cambiar-password.html" class="btn btn-secundario">
+          Seguridad y contraseña
+        </a>
+      </section>
+
+      <section aria-label="Módulos autorizados">
+        <div id="rejilla-modulos" class="rejilla-modulos"></div>
+      </section>
+    </main>
+
+    <footer class="pie-institucional">
+      © 2026 CEPEIGE — Sistema de Inscripción a Cursos (SIC)
+    </footer>
+
+    <script src="/js/panel.js" defer></script>
+  </body>
+</html>

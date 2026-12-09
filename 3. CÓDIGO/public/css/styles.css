@@ -1,0 +1,604 @@
+/* ==============================================================================
+ * SIC - Sistema de Inscripción a Cursos (CEPEIGE)
+ * Hoja de estilos institucional compartida — RNF-01, RNF-02, RNF-12, RNF-20
+ * ==============================================================================
+ * Paleta institucional CEPEIGE:
+ *   - Encabezados / barras: degradado horizontal #02569F -> #0365A5
+ *   - Botón principal / énfasis: naranja #EF7229
+ *   - Tarjetas / superficies principales: blanco #FFFFFF
+ *   - Fondos secundarios: gris claro #EDF2F7
+ * Tipografía:
+ *   - Montserrat (Google Fonts) con respaldo Arial, sans-serif
+ *   - Títulos: 700 | Etiquetas y botones: 600 | Texto general: 400
+ * Responsividad:
+ *   - 360px a 1920px sin desplazamiento horizontal
+ * ============================================================================== */
+
+:root {
+  --azul-inicio: #02569f;
+  --azul-fin: #0365a5;
+  --degradado-institucional: linear-gradient(90deg, #02569f 0%, #0365a5 100%);
+  --naranja-primario: #ef7229;
+  --naranja-hover: #d8611c;
+  --naranja-suave: #fff3eb;
+  --blanco: #ffffff;
+  --fondo-secundario: #edf2f7;
+  --borde-suave: #d5dfe9;
+  --texto-principal: #1a2b3c;
+  --texto-secundario: #4a5d70;
+
+  /* Estados semánticos para alertas y validaciones (RNF-02) */
+  --error-borde: #c53030;
+  --error-fondo: #fff5f5;
+  --error-texto: #9b2c2c;
+
+  --advertencia-borde: #dd6b20;
+  --advertencia-fondo: #fffaf0;
+  --advertencia-texto: #9c4221;
+
+  --exito-borde: #2f855a;
+  --exito-fondo: #f0fff4;
+  --exito-texto: #22543d;
+
+  --info-borde: #02569f;
+  --info-fondo: #ebf5ff;
+  --info-texto: #02457f;
+
+  --radio-sm: 6px;
+  --radio-md: 10px;
+  --radio-lg: 14px;
+  --sombra-tarjeta: 0 10px 30px rgba(2, 86, 159, 0.1);
+  --sombra-suave: 0 2px 8px rgba(26, 43, 60, 0.06);
+  --fuente-principal: 'Montserrat', Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  font-family: var(--fuente-principal);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--texto-principal);
+  background-color: var(--fondo-secundario);
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--texto-principal);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--azul-inicio);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+a:hover,
+a:focus-visible {
+  text-decoration: underline;
+  color: var(--azul-fin);
+}
+
+/* ==============================================================================
+ * Barra / Encabezado institucional
+ * ============================================================================== */
+.barra-institucional {
+  width: 100%;
+  background: var(--degradado-institucional);
+  color: var(--blanco);
+  padding: 0.95rem 1.25rem;
+  box-shadow: 0 3px 12px rgba(2, 86, 159, 0.2);
+}
+
+.barra-contenido {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.marca-cepeige {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.marca-insignia {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radio-md);
+  background-color: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  color: var(--blanco);
+  flex-shrink: 0;
+}
+
+.marca-textos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.marca-titulo {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--blanco);
+  letter-spacing: 0.01em;
+}
+
+.marca-subtitulo {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.barra-acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.usuario-resumen {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+
+.usuario-correo {
+  font-weight: 600;
+  color: var(--blanco);
+  word-break: break-all;
+}
+
+.insignia-perfil {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background-color: var(--naranja-primario);
+  color: var(--blanco);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ==============================================================================
+ * Contenedores y Tarjetas
+ * ============================================================================== */
+.pagina-centrada {
+  min-height: calc(100vh - 128px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+}
+
+.contenedor-principal {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 2.5rem;
+}
+
+.tarjeta {
+  width: 100%;
+  background-color: var(--blanco);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-tarjeta);
+  border: 1px solid rgba(2, 86, 159, 0.08);
+  overflow: hidden;
+}
+
+.tarjeta-login {
+  max-width: 440px;
+}
+
+.tarjeta-encabezado {
+  background: var(--degradado-institucional);
+  color: var(--blanco);
+  padding: 1.5rem 1.75rem;
+}
+
+.tarjeta-encabezado h1,
+.tarjeta-encabezado h2 {
+  color: var(--blanco);
+  font-size: 1.35rem;
+}
+
+.tarjeta-encabezado p {
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.tarjeta-cuerpo {
+  padding: 1.75rem;
+}
+
+/* ==============================================================================
+ * Formularios, Validaciones por campo y Botones (RNF-02)
+ * ============================================================================== */
+.grupo-campo {
+  margin-bottom: 1.15rem;
+}
+
+.etiqueta-campo {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--texto-principal);
+}
+
+.etiqueta-campo .obligatorio {
+  color: var(--naranja-primario);
+  margin-left: 0.15rem;
+}
+
+.contenedor-input-password {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.campo-texto {
+  width: 100%;
+  padding: 0.72rem 0.9rem;
+  font-family: var(--fuente-principal);
+  font-size: 0.95rem;
+  font-weight: 400;
+  color: var(--texto-principal);
+  background-color: var(--blanco);
+  border: 1.5px solid var(--borde-suave);
+  border-radius: var(--radio-sm);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.contenedor-input-password .campo-texto {
+  padding-right: 4.5rem;
+}
+
+.campo-texto:focus {
+  outline: none;
+  border-color: var(--azul-inicio);
+  box-shadow: 0 0 0 3px rgba(2, 86, 159, 0.15);
+}
+
+.campo-texto.campo-invalido {
+  border-color: var(--error-borde);
+  background-color: var(--error-fondo);
+}
+
+.campo-texto.campo-invalido:focus {
+  box-shadow: 0 0 0 3px rgba(197, 48, 48, 0.16);
+}
+
+.btn-alternar-password {
+  position: absolute;
+  right: 0.5rem;
+  background: transparent;
+  border: none;
+  color: var(--azul-inicio);
+  font-family: var(--fuente-principal);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.35rem 0.45rem;
+  border-radius: var(--radio-sm);
+}
+
+.btn-alternar-password:hover,
+.btn-alternar-password:focus-visible {
+  background-color: var(--fondo-secundario);
+  outline: none;
+}
+
+.error-campo {
+  display: block;
+  min-height: 1.1rem;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--error-texto);
+}
+
+.error-campo:empty {
+  display: none;
+}
+
+/* Botones unificados */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radio-sm);
+  border: 1.5px solid transparent;
+  font-family: var(--fuente-principal);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+  text-align: center;
+  text-decoration: none;
+}
+
+.btn:focus-visible {
+  outline: 3px solid rgba(239, 114, 41, 0.35);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.btn-primario {
+  background-color: var(--naranja-primario);
+  color: var(--blanco);
+}
+
+.btn-primario:hover:not(:disabled) {
+  background-color: var(--naranja-hover);
+  color: var(--blanco);
+  text-decoration: none;
+}
+
+.btn-secundario {
+  background-color: var(--blanco);
+  color: var(--azul-inicio);
+  border-color: var(--azul-inicio);
+}
+
+.btn-secundario:hover:not(:disabled) {
+  background-color: var(--info-fondo);
+  text-decoration: none;
+}
+
+.btn-barra {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: var(--blanco);
+  border-color: rgba(255, 255, 255, 0.4);
+  padding: 0.45rem 0.85rem;
+  font-size: 0.82rem;
+}
+
+.btn-barra:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.25);
+  color: var(--blanco);
+  text-decoration: none;
+}
+
+.btn-bloque {
+  width: 100%;
+}
+
+/* ==============================================================================
+ * Alertas unificadas (error, advertencia, confirmación/éxito, info)
+ * ============================================================================== */
+.alerta {
+  display: none;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radio-sm);
+  border-left: 4px solid transparent;
+  margin-bottom: 1.15rem;
+  font-size: 0.87rem;
+  line-height: 1.45;
+}
+
+.alerta.visible {
+  display: block;
+}
+
+.alerta-titulo {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+
+.alerta-error {
+  background-color: var(--error-fondo);
+  border-color: var(--error-borde);
+  color: var(--error-texto);
+}
+
+.alerta-advertencia {
+  background-color: var(--advertencia-fondo);
+  border-color: var(--advertencia-borde);
+  color: var(--advertencia-texto);
+}
+
+.alerta-exito {
+  background-color: var(--exito-fondo);
+  border-color: var(--exito-borde);
+  color: var(--exito-texto);
+}
+
+.alerta-info {
+  background-color: var(--info-fondo);
+  border-color: var(--info-borde);
+  color: var(--info-texto);
+}
+
+/* ==============================================================================
+ * Enlaces auxiliares en tarjetas de autenticación
+ * ============================================================================== */
+.acciones-auxiliares {
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--fondo-secundario);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.texto-ayuda {
+  font-size: 0.82rem;
+  color: var(--texto-secundario);
+}
+
+/* ==============================================================================
+ * Panel principal por perfil (FMT-01)
+ * ============================================================================== */
+.encabezado-panel {
+  background-color: var(--blanco);
+  border-radius: var(--radio-lg);
+  padding: 1.5rem;
+  box-shadow: var(--sombra-suave);
+  margin-bottom: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-left: 5px solid var(--azul-inicio);
+}
+
+.encabezado-panel h1 {
+  font-size: 1.4rem;
+  color: var(--azul-inicio);
+}
+
+.encabezado-panel p {
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+  color: var(--texto-secundario);
+}
+
+.rejilla-modulos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.15rem;
+}
+
+.tarjeta-modulo {
+  background-color: var(--blanco);
+  border-radius: var(--radio-md);
+  padding: 1.25rem;
+  box-shadow: var(--sombra-suave);
+  border: 1px solid rgba(2, 86, 159, 0.1);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tarjeta-modulo:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sombra-tarjeta);
+}
+
+.tarjeta-modulo h3 {
+  font-size: 1.05rem;
+  color: var(--azul-inicio);
+  margin-bottom: 0.35rem;
+}
+
+.tarjeta-modulo p {
+  font-size: 0.86rem;
+  color: var(--texto-secundario);
+}
+
+.lista-permisos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+
+.etiqueta-permiso {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background-color: var(--info-fondo);
+  color: var(--azul-inicio);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.pie-institucional {
+  text-align: center;
+  padding: 1rem;
+  font-size: 0.78rem;
+  color: var(--texto-secundario);
+}
+
+/* ==============================================================================
+ * Responsividad (360px - 1920px sin scroll horizontal — RNF-12 / RNF-20)
+ * ============================================================================== */
+@media (max-width: 640px) {
+  .barra-institucional {
+    padding: 0.85rem 1rem;
+  }
+
+  .marca-titulo {
+    font-size: 0.95rem;
+  }
+
+  .tarjeta-encabezado,
+  .tarjeta-cuerpo {
+    padding: 1.25rem;
+  }
+
+  .contenedor-principal {
+    padding: 1rem 0.85rem 2rem;
+  }
+
+  .encabezado-panel {
+    padding: 1.15rem;
+  }
+
+  .encabezado-panel h1 {
+    font-size: 1.2rem;
+  }
+
+  .rejilla-modulos {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 1440px) {
+  .barra-contenido,
+  .contenedor-principal {
+    max-width: 1400px;
+  }
+}

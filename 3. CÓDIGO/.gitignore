@@ -1,0 +1,15 @@
+# Dependencias de Node.js
+node_modules/
+
+# Variables de entorno locales (nunca subir credenciales al repositorio)
+.env
+.env.local
+.env.*.local
+
+# Logs y archivos temporales
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+.DS_Store
+Thumbs.db

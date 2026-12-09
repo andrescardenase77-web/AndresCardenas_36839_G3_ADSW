@@ -1,0 +1,73 @@
+/**
+ * Rutas REST del módulo de Autenticación (`/api/auth`).
+ * Utiliza únicamente `AutenticacionFachada` (Patrón Fachada) para desacoplar
+ * la capa HTTP de los subsistemas internos de autenticación y auditoría.
+ */
+const express = require('express');
+const AutenticacionFachada = require('../fachada/AutenticacionFachada');
+
+/**
+ * Fábrica de router que permite inyectar una fachada personalizada en pruebas.
+ * @param {AutenticacionFachada} [fachadaInstancia]
+ * @returns {import('express').Router}
+ */
+function crearAuthRouter(fachadaInstancia = new AutenticacionFachada()) {
+  const router = express.Router();
+
+  /**
+   * POST /api/auth/login — RF-04 Iniciar sesión (Turno 1: Andrés Cárdenas — SCRUM-9)
+   */
+  router.post('/login', async (req, res, next) => {
+    try {
+      const { correo, contrasena } = req.body || {};
+      const resultado = await fachadaInstancia.iniciarSesion(correo, contrasena);
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  /**
+   * GET /api/auth/sesion/:idSesion — Verifica vigencia y permisos de una sesión activa
+   */
+  router.get('/sesion/:idSesion', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.obtenerSesion(req.params.idSesion);
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  /**
+   * POST /api/auth/logout — Cierra la sesión activa
+   */
+  router.post('/logout', async (req, res, next) => {
+    try {
+      const { idSesion } = req.body || {};
+      const resultado = await fachadaInstancia.cerrarSesion(idSesion);
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  // ============================================================================
+  // PUNTOS DE MONTAJE PARA TURNOS 2 Y 3 (integración sin conflictos sobre main)
+  // ============================================================================
+
+  // TURNO 2 (Camila Bohórquez — SCRUM-10 / RF-05: Cambiar contraseña):
+  // router.post('/cambiar-password', async (req, res, next) => { ... fachadaInstancia.cambiarContrasena(...) });
+
+  // TURNO 3 (Steven Daniel Benalcázar — SCRUM-11 / RF-27: Recuperar y restablecer contraseña):
+  // router.post('/recuperar-password', async (req, res, next) => { ... fachadaInstancia.recuperarContrasena(...) });
+  // router.post('/restablecer-password', async (req, res, next) => { ... fachadaInstancia.restablecerContrasena(...) });
+
+  return router;
+}
+
+module.exports = crearAuthRouter();
+module.exports.crearAuthRouter = crearAuthRouter;
