@@ -231,7 +231,7 @@
       </section>
 
       <!-- ====================================================================== -->
-      <!-- SECCIÓN 2: CONTENEDORES RESERVADOS PARA TURNO 5 — CAMILA BOHÓRQUEZ     -->
+      <!-- SECCIÓN 2: CONSULTA Y LISTADO DE DOCENTES — TURNO 5 (CAMILA BOHÓRQUEZ) -->
       <!-- Historia SCRUM-13 (RF-07: Consultar docentes y detalle)                -->
       <!-- ====================================================================== -->
       <section
@@ -245,35 +245,245 @@
           <div>
             <h2 id="titulo-consulta-docentes">Listado y consulta de docentes</h2>
             <p>
-              Filtre por identificación, nombres o estado, visualice el detalle y ejecute acciones de edición o baja lógica.
+              Filtre por identificación, nombres, apellidos, área de conocimiento o estado; consulte el detalle completo y gestione acciones por docente.
             </p>
           </div>
           <span class="insignia-perfil">RF-07</span>
         </div>
 
         <div class="tarjeta-cuerpo">
-          <div id="contenedor-filtros-docentes" class="contenedor-reservado" data-slot="filtros-docentes">
-            <strong>Contenedor reservado — Filtros de búsqueda (Turno 5 / RF-07):</strong>
-            Espacio preparado para capturar criterios de identificación, nombres y estado (`GET /api/docentes`).
+          <div id="alerta-consulta-docentes" class="alerta" role="alert" aria-live="polite"></div>
+
+          <div id="contenedor-filtros-docentes" data-slot="filtros-docentes">
+            <form id="form-filtros-docentes" novalidate>
+              <div class="rejilla-filtros-docentes">
+                <div class="grupo-campo">
+                  <label for="filtro-identificacion" class="etiqueta-campo">
+                    Número de identificación
+                  </label>
+                  <input
+                    type="text"
+                    id="filtro-identificacion"
+                    name="identificacion"
+                    class="campo-texto"
+                    maxlength="20"
+                    placeholder="Ej.: 1710034065 o AB123456"
+                    autocomplete="off"
+                  />
+                  <span id="error-filtro-identificacion" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="filtro-busqueda" class="etiqueta-campo">
+                    Nombres, apellidos o área de conocimiento
+                  </label>
+                  <input
+                    type="text"
+                    id="filtro-busqueda"
+                    name="busqueda"
+                    class="campo-texto"
+                    maxlength="120"
+                    placeholder="Ej.: María Paredes o SIG"
+                    autocomplete="off"
+                  />
+                  <span id="error-filtro-busqueda" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="filtro-estado" class="etiqueta-campo">Estado</label>
+                  <select id="filtro-estado" name="estado" class="campo-texto">
+                    <option value="">Todos</option>
+                    <option value="Activo">Activo</option>
+                    <option value="Inactivo">Inactivo</option>
+                  </select>
+                  <span id="error-filtro-estado" class="error-campo" role="alert"></span>
+                </div>
+              </div>
+
+              <div class="acciones-filtros">
+                <button type="button" id="btn-limpiar-filtros" class="btn btn-secundario">
+                  Limpiar filtros
+                </button>
+                <button type="submit" id="btn-buscar-docentes" class="btn btn-primario">
+                  Buscar docentes
+                </button>
+              </div>
+            </form>
           </div>
 
-          <div id="contenedor-tabla-docentes" class="contenedor-reservado" data-slot="tabla-docentes">
-            <strong>Contenedor reservado — Tabla de docentes (Turno 5 / RF-07):</strong>
-            Espacio preparado para mostrar el listado de docentes y conectar los botones de detalle, edición y eliminación lógica mediante <code>window.abrirModalEliminarDocente(docente)</code>.
+          <div id="barra-resultados-docentes" class="barra-resultados-docentes">
+            <span id="texto-resumen-docentes" class="resumen-resultados-texto">
+              Cargando listado de docentes...
+            </span>
+            <button
+              type="button"
+              id="btn-reintentar-consulta"
+              class="btn btn-secundario btn-tabla oculto"
+            >
+              Reintentar consulta
+            </button>
+          </div>
+
+          <div id="contenedor-tabla-docentes" data-slot="tabla-docentes">
+            <div id="envoltura-tabla-docentes" class="tabla-responsiva">
+              <table id="tabla-docentes" class="tabla-docentes" aria-label="Listado de docentes registrados">
+                <thead>
+                  <tr>
+                    <th scope="col">Identificación</th>
+                    <th scope="col">Nombre completo</th>
+                    <th scope="col">Correo electrónico</th>
+                    <th scope="col">Área de conocimiento</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="cuerpo-tabla-docentes"></tbody>
+              </table>
+            </div>
+
+            <div id="estado-vacio-docentes" class="estado-vacio-docentes oculto" aria-live="polite">
+              <p id="titulo-estado-vacio" class="estado-vacio-titulo">Sin resultados</p>
+              <p id="texto-estado-vacio" class="estado-vacio-texto">
+                No existen docentes que coincidan con los criterios ingresados.
+              </p>
+              <button type="button" id="btn-limpiar-desde-vacio" class="btn btn-secundario">
+                Limpiar criterios
+              </button>
+            </div>
           </div>
 
           <div
             id="contenedor-detalle-docente"
-            class="contenedor-reservado oculto"
+            class="oculto"
             data-slot="detalle-docente"
             aria-live="polite"
-          >
-            <strong>Contenedor reservado — Detalle de docente (Turno 5 / RF-07):</strong>
-            Espacio preparado para mostrar los datos completos e historial de asignaciones del docente seleccionado.
-          </div>
+          ></div>
         </div>
       </section>
     </main>
+
+    <!-- ====================================================================== -->
+    <!-- MODAL DE DETALLE DEL DOCENTE (RF-07 / SCRUM-45 — Turno 5)              -->
+    <!-- ====================================================================== -->
+    <div
+      id="modal-detalle-docente"
+      class="modal-fondo oculto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-modal-detalle"
+      aria-hidden="true"
+    >
+      <div class="modal-dialogo modal-dialogo-detalle">
+        <div class="modal-encabezado">
+          <h2 id="titulo-modal-detalle">Detalle del docente</h2>
+          <button
+            type="button"
+            id="btn-cerrar-modal-detalle"
+            class="btn-cerrar-modal"
+            aria-label="Cerrar diálogo de detalle del docente"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="modal-cuerpo">
+          <div id="alerta-modal-detalle" class="alerta" role="alert" aria-live="polite"></div>
+
+          <div id="estado-carga-detalle" class="estado-carga-detalle oculto">
+            Cargando información del docente...
+          </div>
+
+          <div id="contenido-detalle-docente" class="oculto">
+            <div class="seccion-detalle-grupo">
+              <h3 class="seccion-detalle-titulo">Información personal</h3>
+              <div class="rejilla-detalle-docente">
+                <div>
+                  <span class="modal-dato-etiqueta">Tipo de identificación</span>
+                  <span id="detalle-tipo-identificacion" class="modal-dato-valor">—</span>
+                </div>
+                <div>
+                  <span class="modal-dato-etiqueta">Número de identificación</span>
+                  <span id="detalle-numero-identificacion" class="modal-dato-valor">—</span>
+                </div>
+                <div>
+                  <span class="modal-dato-etiqueta">Nombres</span>
+                  <span id="detalle-nombres" class="modal-dato-valor">—</span>
+                </div>
+                <div>
+                  <span class="modal-dato-etiqueta">Apellidos</span>
+                  <span id="detalle-apellidos" class="modal-dato-valor">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="seccion-detalle-grupo">
+              <h3 class="seccion-detalle-titulo">Información de contacto</h3>
+              <div class="rejilla-detalle-docente">
+                <div>
+                  <span class="modal-dato-etiqueta">Correo electrónico</span>
+                  <span id="detalle-correo" class="modal-dato-valor">—</span>
+                </div>
+                <div>
+                  <span class="modal-dato-etiqueta">Teléfono</span>
+                  <span id="detalle-telefono" class="modal-dato-valor">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="seccion-detalle-grupo">
+              <h3 class="seccion-detalle-titulo">Perfil académico y estado</h3>
+              <div class="rejilla-detalle-docente">
+                <div>
+                  <span class="modal-dato-etiqueta">Área de conocimiento</span>
+                  <span id="detalle-area-conocimiento" class="modal-dato-valor">—</span>
+                </div>
+                <div>
+                  <span class="modal-dato-etiqueta">Estado actual</span>
+                  <span id="detalle-estado-contenedor" class="modal-dato-valor">
+                    <span id="detalle-estado" class="insignia-estado insignia-activo">Activo</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="seccion-detalle-grupo">
+              <h3 class="seccion-detalle-titulo">Historial de asignaciones a cursos</h3>
+              <ul id="lista-asignaciones-detalle" class="lista-historial-asignaciones"></ul>
+              <p id="texto-sin-asignaciones" class="texto-ayuda oculto">
+                Este docente no registra asignaciones a cursos hasta el momento.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-pie">
+          <button
+            type="button"
+            id="btn-reintentar-detalle"
+            class="btn btn-primario oculto"
+          >
+            Reintentar
+          </button>
+          <button
+            type="button"
+            id="btn-detalle-editar"
+            class="btn btn-secundario oculto"
+          >
+            Editar
+          </button>
+          <button
+            type="button"
+            id="btn-detalle-eliminar"
+            class="btn btn-peligro-secundario oculto"
+          >
+            Dar de baja
+          </button>
+          <button type="button" id="btn-cerrar-detalle-pie" class="btn btn-secundario">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- ====================================================================== -->
     <!-- MODAL DE CONFIRMACIÓN DE ELIMINACIÓN LÓGICA (RF-33 / SCRUM-51 — Turno 4) -->

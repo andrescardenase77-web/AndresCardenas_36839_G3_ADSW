@@ -10,6 +10,8 @@
  * nombres/apellidos válidos, teléfono opcional 7-15 dígitos con prefijo +), RNF-02, RNF-18.
  */
 
+const ValidadorCriteriosDocente = require('./ValidadorCriteriosDocente');
+
 const TIPOS_IDENTIFICACION_MAP = Object.freeze({
   cedula: 'Cedula',
   'cédula': 'Cedula',
@@ -492,49 +494,15 @@ class ValidadorDocente {
   }
 
   /**
-   * Contrato reutilizable preparado para Turno 5 (Camila Bohórquez — RF-07 Consultar docentes).
-   * Normaliza y valida los criterios de búsqueda sin acoplar SQL al controlador.
+   * Delega la validación de criterios de consulta al subsistema `ValidadorCriteriosDocente`
+   * (Turno 5: Camila Bohórquez — RF-07 / SCRUM-13) para evitar duplicación de reglas (RNF-18).
    *
    * @param {Object} [criterios]
-   * @returns {{ valido: boolean, criteriosNormalizados: Object, mensajeGeneral: string|null }}
+   * @returns {{ valido: boolean, criteriosNormalizados: Object, mensajeGeneral: string|null, erroresCampos: Object }}
    */
   validarCriteriosConsulta(criterios = {}) {
-    const entrada = criterios && typeof criterios === 'object' ? criterios : {};
-    const identificacion =
-      typeof entrada.identificacion === 'string' ? entrada.identificacion.trim() : '';
-    const nombres = this.normalizarTexto(entrada.nombres);
-    const apellidos = this.normalizarTexto(entrada.apellidos);
-    const texto = this.normalizarTexto(entrada.texto || entrada.q);
-    const areaConocimiento = this.normalizarTexto(entrada.areaConocimiento);
-    const estadoCrudo = typeof entrada.estado === 'string' ? entrada.estado.trim() : '';
-
-    let estado = '';
-    if (estadoCrudo && estadoCrudo.toLowerCase() !== 'todos') {
-      const coincidencia = ESTADOS_DOCENTE_VALIDOS.find(
-        (e) => e.toLowerCase() === estadoCrudo.toLowerCase()
-      );
-      if (!coincidencia) {
-        return {
-          valido: false,
-          criteriosNormalizados: {},
-          mensajeGeneral: 'El filtro de estado debe ser Activo, Inactivo o Todos.',
-        };
-      }
-      estado = coincidencia;
-    }
-
-    return {
-      valido: true,
-      criteriosNormalizados: {
-        identificacion,
-        nombres,
-        apellidos,
-        texto,
-        areaConocimiento,
-        estado,
-      },
-      mensajeGeneral: null,
-    };
+    const validadorCriterios = new ValidadorCriteriosDocente();
+    return validadorCriterios.validar(criterios);
   }
 }
 

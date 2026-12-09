@@ -1,0 +1,188 @@
+@startuml
+/'
+Archivo: seq_RF07_consultar_docentes.puml
+Versión: v1.0 | Fecha: 2026-12-09 | Autor: Camila Salomé Bohórquez Alava (Equipo G3: Cárdenas, Bohórquez, Benalcázar)
+Trazabilidad: SCRUM-13 (SCRUM-43..SCRUM-46) -> RF-07 Consultar docentes -> CU-03 -> Sprint 2 (Turno 5)
+Patrones aplicados:
+  - Fachada: GestionDocentesFachada (evolución de ControlDocente en CU03_GestionarDocentes.puml)
+  - Decorador apilado: MetricasConsultaDocenteDecorador -> AuditoriaDocenteDecorador -> RepositorioDocente
+Criterios cubiertos: CA-01, CA-02, CA-03, CA-04, CA-05 | Normas: FMT-01, FMT-05, RNF-01, RNF-02, RNF-11, RNF-18
+'/
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Jefa Académica" as Actor
+boundary "PantallaGestionDocentes\n<<boundary>>" as Vista
+control "GestionDocentesFachada\n<<facade / ControlDocente>>" as Fachada
+participant "ValidadorCriteriosDocente\n<<logic / RNF-02>>" as Validador
+participant "MetricasConsultaDocenteDecorador\n<<decorator>>" as Metricas
+participant "AuditoriaDocenteDecorador\n<<decorator / RNF-11>>" as Auditor
+database "RepositorioDocente\n<<repository>>" as Repo
+entity "Docente\n<<entity>>" as Docente
+entity "AsignacionDocente\n<<entity>>" as Asignacion
+
+== Parte 1: Consulta general o filtrada de docentes (CA-01, CA-02, CA-03, CA-05) ==
+
+Actor -> Vista : ingresa criterios opcionales\n(identificación, nombres/área, estado)\ny selecciona "Buscar docentes" (o carga inicial)
+activate Vista
+Vista -> Vista : capturarCriterios(identificacion, busqueda, estado)
+Vista -> Fachada : GET /api/docentes?identificacion=&busqueda=&estado=\n(x-sesion-id) consultarDocentes(criterios, responsable)
+activate Fachada
+
+note over Fachada
+  La ruta `/api/docentes` verifica previamente
+  sesión activa no restringida y perfil autorizado `Jefa Académica` (FMT-01).
+end note
+
+Fachada -> Validador : validar(criterios)
+activate Validador
+Validador -> Validador : valida estado ∈ {Todos, Activo, Inactivo}\ny longitudes máximas de identificación y búsqueda
+Validador --> Fachada : resultadoValidacion\n(criteriosNormalizados, erroresCampos, criteriosValidos)
+deactivate Validador
+
+alt Criterio de estado u otro filtro inválido (RNF-02)
+    Fachada --> Vista : 400 { exito: false, codigo: CRITERIOS_CONSULTA_INVALIDOS,\nerroresCampos, criteriosConservados }
+    Vista -> Vista : mostrarResultado(erroresCampos)
+    Vista --> Actor : indica corrección del criterio inválido\nconservando los demás criterios válidos
+else Criterios válidos (vacíos para CA-01 o combinados para CA-02)
+    Fachada -> Metricas : buscar(criteriosNormalizados)
+    activate Metricas
+    Metricas -> Auditor : buscar(criteriosNormalizados)
+    activate Auditor
+    Auditor -> Repo : buscar(criteriosNormalizados)
+    activate Repo
+    Repo -> Docente : SELECT docentes [WHERE criterios]\nORDER BY apellidos, nombres
+    activate Docente
+
+    alt CA-05: Error de recuperación en base de datos
+        Docente --x Repo : Error de persistencia
+        deactivate Docente
+        Repo --x Auditor : Error
+        deactivate Repo
+        Auditor --x Metricas : Error
+        deactivate Auditor
+        Metricas -> Metricas : registra métrica consultasConError++
+        Metricas --x Fachada : Error
+        deactivate Metricas
+        Fachada -> Metricas : registrarEventoAuditoria(ERROR_CONSULTA_DOCENTES)
+        activate Metricas
+        Metricas -> Auditor : registrarEventoAuditoria(ERROR_CONSULTA_DOCENTES)
+        activate Auditor
+        Auditor --> Metricas : evento registrado
+        deactivate Auditor
+        Metricas --> Fachada : ok
+        deactivate Metricas
+        Fachada --> Vista : 500 { exito: false, codigo: ERROR_CONSULTA_DOCENTES }
+        Vista -> Vista : limpia tabla (sin datos parciales/desactualizados)\ny habilita botón "Reintentar consulta"
+        Vista --> Actor : informa error de recuperación con opción de reintento
+    else Consulta ejecutada con éxito
+        Docente --> Repo : docentes : List<Docente>
+        deactivate Docente
+        Repo --> Auditor : docentes
+        deactivate Repo
+        Auditor --> Metricas : docentes
+        deactivate Auditor
+        Metricas -> Metricas : registra métrica LISTADO_DOCENTES\n(totalConsultasListado++, duracionMs,\nconsultasSinCoincidencias si vacío)
+        Metricas --> Fachada : docentes
+        deactivate Metricas
+
+        alt CA-03: Lista vacía (sin coincidencias)
+            Fachada --> Vista : 200 { exito: true, codigo: SIN_COINCIDENCIAS,\ntotal: 0, docentes: [],\nmensaje: "No existen docentes que coincidan con los criterios ingresados." }
+            Vista -> Vista : mostrarListado([], metadatos)
+            Vista --> Actor : muestra estado informativo amable (sin error técnico)\ncon opción de limpiar o ajustar criterios
+        else CA-01 / CA-02: Docentes encontrados
+            Fachada --> Vista : 200 { exito: true, codigo: CONSULTA_DOCENTES_EXITOSA,\ntotal: N, docentes: List<DocenteDTO> }
+            Vista -> Vista : mostrarListado(docentes)\ncon acciones: Ver detalle, Editar (hook Turno 6),\nDar de baja (RF-33)
+            Vista --> Actor : presenta tabla responsiva (RNF-01) con información\nprincipal y estado actual de cada docente
+        end
+    end
+end
+deactivate Fachada
+
+== Parte 2: Consulta detallada de un docente (CA-04, CA-05) ==
+
+Actor -> Vista : selecciona "Ver detalle" en una fila
+Vista -> Fachada : GET /api/docentes/:identificacion (x-sesion-id)\nobtenerDetalleDocente(identificacion, responsable)
+activate Fachada
+
+Fachada -> Validador : validarIdentificacionDetalle(identificacion)
+activate Validador
+Validador --> Fachada : resultadoId
+deactivate Validador
+
+Fachada -> Metricas : buscarPorIdentificacion(identificacion)
+activate Metricas
+Metricas -> Auditor : buscarPorIdentificacion(identificacion)
+activate Auditor
+Auditor -> Repo : buscarPorIdentificacion(identificacion)
+activate Repo
+Repo -> Docente : SELECT docentes WHERE LOWER(numero_identificacion) = LOWER($1)
+activate Docente
+
+alt CA-05: Error al recuperar docente o su historial
+    Docente --x Repo : Error de persistencia
+    deactivate Docente
+    Repo --x Auditor : Error
+    deactivate Repo
+    Auditor --x Metricas : Error
+    deactivate Auditor
+    Metricas -> Metricas : registra métrica consultasConError++
+    Metricas --x Fachada : Error
+    deactivate Metricas
+    Fachada -> Metricas : registrarEventoAuditoria(ERROR_DETALLE_DOCENTE)
+    activate Metricas
+    Metricas -> Auditor : registrarEventoAuditoria(ERROR_DETALLE_DOCENTE)
+    activate Auditor
+    Auditor --> Metricas : evento registrado
+    deactivate Auditor
+    Metricas --> Fachada : ok
+    deactivate Metricas
+    Fachada --> Vista : 500 { exito: false, codigo: ERROR_DETALLE_DOCENTE }
+    Vista -> Vista : oculta datos previos y muestra error + "Reintentar"
+    Vista --> Actor : informa fallo sin mostrar datos incompletos ni desactualizados
+else Docente recuperado
+    Docente --> Repo : docente : Docente | null
+    deactivate Docente
+    Repo --> Auditor : docente
+    deactivate Repo
+    Auditor --> Metricas : docente
+    deactivate Auditor
+    Metricas -> Metricas : registra métrica DETALLE_DOCENTE
+    Metricas --> Fachada : docente
+    deactivate Metricas
+
+    alt Docente no encontrado
+        Fachada --> Vista : 404 { exito: false, codigo: DOCENTE_NO_ENCONTRADO }
+        Vista -> Vista : mostrarResultado(mensajeNoEncontrado)
+        Vista --> Actor : informa que el docente solicitado no existe
+    else CA-04: Docente encontrado -> recupera historial completo
+        Fachada -> Metricas : consultarHistorialAsignaciones(docente.numeroIdentificacion)
+        activate Metricas
+        Metricas -> Auditor : consultarHistorialAsignaciones(identificacion)
+        activate Auditor
+        Auditor -> Repo : consultarHistorialAsignaciones(identificacion)
+        activate Repo
+        Repo -> Asignacion : SELECT asignaciones_docente WHERE docente_identificacion = $1
+        activate Asignacion
+        Asignacion --> Repo : asignaciones : List<AsignacionDocente>
+        deactivate Asignacion
+        Repo --> Auditor : asignaciones
+        deactivate Repo
+        Auditor --> Metricas : asignaciones
+        deactivate Auditor
+        Metricas -> Metricas : registra métrica HISTORIAL_ASIGNACIONES
+        Metricas --> Fachada : asignaciones
+        deactivate Metricas
+
+        Fachada --> Vista : 200 { exito: true, codigo: DETALLE_DOCENTE_OBTENIDO,\ndocente: docente.aDTO(), asignaciones: List<AsignacionDTO> }
+        Vista -> Vista : mostrarDetalle(docente, asignaciones)
+        Vista --> Actor : despliega modal con datos personales, contacto,\nárea de conocimiento, estado (FMT-05) e historial de asignaciones
+    end
+end
+
+deactivate Fachada
+deactivate Vista
+@enduml

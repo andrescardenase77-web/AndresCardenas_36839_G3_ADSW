@@ -4,34 +4,48 @@
  * Evolución arquitectónica de `ControlDocente` (`sic-modelado/CU03_GestionarDocentes.puml`),
  * coordinando:
  *  - ValidadorDocente (FMT-03, FMT-05, algoritmo oficial de cédula ecuatoriana)
- *  - RepositorioDocente envuelto por AuditoriaDocenteDecorador (RNF-11)
+ *  - ValidadorCriteriosDocente (validación y normalización de criterios RF-07)
+ *  - RepositorioDocente envuelto dinámicamente por decoradores apilados:
+ *      MetricasConsultaDocenteDecorador(AuditoriaDocenteDecorador(RepositorioDocente))
  *
  * Responsabilidades por turno (Sprint 2 — CU-03):
  *  - Turno 4 (Andrés Cárdenas — SCRUM-12 / RF-06 y SCRUM-15 / RF-33):
  *      registrarDocente, eliminarDocente (IMPLEMENTADO)
  *  - Turno 5 (Camila Bohórquez — SCRUM-13 / RF-07):
- *      consultarDocentes, obtenerDetalleDocente (CONTRATO PREPARADO)
+ *      consultarDocentes, obtenerDetalleDocente (IMPLEMENTADO)
  *  - Turno 6 (Steven Benalcázar — SCRUM-14 / RF-32):
  *      actualizarDocente (CONTRATO PREPARADO)
  */
 const Docente = require('../modelo/Docente');
 const ValidadorDocente = require('../logica/ValidadorDocente');
+const ValidadorCriteriosDocente = require('../logica/ValidadorCriteriosDocente');
 const RepositorioDocente = require('../datos/RepositorioDocente');
 const AuditoriaDocenteDecorador = require('../datos/decoradores/AuditoriaDocenteDecorador');
+const MetricasConsultaDocenteDecorador = require('../datos/decoradores/MetricasConsultaDocenteDecorador');
 
 class GestionDocentesFachada {
   /**
    * Permite inyección de dependencias para pruebas unitarias y desacoplamiento (RNF-18).
-   * Por defecto envuelve `RepositorioDocente` con `AuditoriaDocenteDecorador` (RNF-11).
+   * Por defecto apila `MetricasConsultaDocenteDecorador` sobre `AuditoriaDocenteDecorador`
+   * envolviendo `RepositorioDocente` de forma 100 % transparente.
    *
    * @param {Object} [dependencias]
    * @param {Object} [dependencias.repositorio]
    * @param {ValidadorDocente} [dependencias.validador]
+   * @param {ValidadorCriteriosDocente} [dependencias.validadorCriterios]
    */
-  constructor({ repositorio = null, validador = new ValidadorDocente() } = {}) {
+  constructor({
+    repositorio = null,
+    validador = new ValidadorDocente(),
+    validadorCriterios = new ValidadorCriteriosDocente(),
+  } = {}) {
     this.repositorio =
-      repositorio || new AuditoriaDocenteDecorador(new RepositorioDocente());
+      repositorio ||
+      new MetricasConsultaDocenteDecorador(
+        new AuditoriaDocenteDecorador(new RepositorioDocente())
+      );
     this.validador = validador;
+    this.validadorCriterios = validadorCriterios;
   }
 
   /**
@@ -335,32 +349,160 @@ class GestionDocentesFachada {
   // ============================================================================
 
   /**
-   * RF-07 / CU-03.2 — Consultar docentes por criterios (Reservado para Turno 5: Camila Bohórquez — SCRUM-13).
-   * @param {Object} [_criterios]
+   * RF-07 / CU-03.2 — Consultar docentes por criterios (Turno 5: Camila Bohórquez — SCRUM-13, SCRUM-44).
+   * Cumple CA-01 (consulta general sin criterios), CA-02 (filtros individuales o combinados),
+   * CA-03 (sin coincidencias con mensaje amable sin error técnico), CA-05 (protección ante error
+   * de recuperación sin datos parciales) y RNF-02 (conserva criterios válidos ante estado inválido).
+   *
+   * @param {Object} [criterios]
+   * @param {string} [responsable='sistema']
    * @returns {Promise<Object>}
    */
-  async consultarDocentes(_criterios = {}) {
-    return {
-      exito: false,
-      statusCode: 501,
-      codigo: 'NO_IMPLEMENTADO',
-      mensaje: 'La consulta de docentes (RF-07) está reservada para el Turno 5 (Camila Bohórquez).',
-    };
+  async consultarDocentes(criterios = {}, responsable = 'sistema') {
+    const responsableLimpio =
+      typeof responsable === 'string' && responsable.trim().length > 0
+        ? responsable.trim().toLowerCase()
+        : 'sistema';
+
+    // 1. Validar y normalizar criterios mediante el subsistema ValidadorCriteriosDocente (SCRUM-44)
+    const validacion = this.validadorCriterios.validar(criterios);
+    if (!validacion.valido) {
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: validacion.codigo,
+        mensaje: validacion.mensajeGeneral,
+        erroresCampos: validacion.erroresCampos,
+        criteriosConservados: validacion.criteriosValidos,
+      };
+    }
+
+    // 2. Ejecutar consulta a través del repositorio decorado (métricas + auditoría transparentes)
+    try {
+      const docentes = await this.repositorio.buscar(validacion.criteriosNormalizados);
+      const docentesDTO = (Array.isArray(docentes) ? docentes : []).map((doc) =>
+        typeof doc.aDTO === 'function' ? doc.aDTO() : doc
+      );
+
+      const sinCoincidencias = docentesDTO.length === 0;
+      let mensaje;
+      if (sinCoincidencias) {
+        mensaje = validacion.tieneFiltros
+          ? 'No existen docentes que coincidan con los criterios ingresados.'
+          : 'Aún no existen docentes registrados en el sistema.';
+      } else {
+        mensaje = validacion.tieneFiltros
+          ? `Se encontraron ${docentesDTO.length} docente(s) que coinciden con los criterios ingresados.`
+          : `Se recuperaron ${docentesDTO.length} docente(s) registrados.`;
+      }
+
+      return {
+        exito: true,
+        statusCode: 200,
+        codigo: sinCoincidencias ? 'SIN_COINCIDENCIAS' : 'CONSULTA_DOCENTES_EXITOSA',
+        mensaje,
+        total: docentesDTO.length,
+        criteriosAplicados: validacion.criteriosNormalizados,
+        docentes: docentesDTO,
+      };
+    } catch (_error) {
+      // CA-05: Error de recuperación -> informar sin devolver datos parciales ni desactualizados
+      await this._auditar({
+        usuarioResponsable: responsableLimpio,
+        accion: 'ERROR_CONSULTA_DOCENTES',
+        entidad: 'docentes',
+        registroId: null,
+        valorAnterior: null,
+        valorNuevo: validacion.criteriosNormalizados,
+        resultado: 'Error',
+        detalle: 'Error de almacenamiento al recuperar el listado de docentes (RF-07 / CA-05).',
+      });
+
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_CONSULTA_DOCENTES',
+        mensaje:
+          'No fue posible recuperar el listado de docentes debido a un problema de almacenamiento. Intente nuevamente.',
+      };
+    }
   }
 
   /**
-   * RF-07 / CU-03.2 — Obtener detalle completo de un docente y su historial (Reservado para Turno 5: Camila Bohórquez — SCRUM-13).
-   * @param {string} _identificacion
+   * RF-07 / CU-03.2 — Obtener detalle completo de un docente y su historial (Turno 5: Camila Bohórquez — SCRUM-13, SCRUM-45).
+   * Cumple CA-04 (información personal, contacto, área de conocimiento, estado actual FMT-05 e historial)
+   * y CA-05 (ante error de recuperación, no devuelve datos incompletos ni desactualizados).
+   *
+   * @param {string} identificacion
+   * @param {string} [responsable='sistema']
    * @returns {Promise<Object>}
    */
-  async obtenerDetalleDocente(_identificacion) {
-    return {
-      exito: false,
-      statusCode: 501,
-      codigo: 'NO_IMPLEMENTADO',
-      mensaje:
-        'La consulta de detalle de docente (RF-07) está reservada para el Turno 5 (Camila Bohórquez).',
-    };
+  async obtenerDetalleDocente(identificacion, responsable = 'sistema') {
+    const responsableLimpio =
+      typeof responsable === 'string' && responsable.trim().length > 0
+        ? responsable.trim().toLowerCase()
+        : 'sistema';
+
+    const validacion = this.validadorCriterios.validarIdentificacionDetalle(identificacion);
+    if (!validacion.valido) {
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: 'IDENTIFICACION_REQUERIDA',
+        mensaje: validacion.mensaje,
+      };
+    }
+
+    try {
+      const docente = await this.repositorio.buscarPorIdentificacion(
+        validacion.identificacionNormalizada
+      );
+
+      if (!docente) {
+        return {
+          exito: false,
+          statusCode: 404,
+          codigo: 'DOCENTE_NO_ENCONTRADO',
+          mensaje: 'No se encontró ningún docente registrado con la identificación solicitada.',
+        };
+      }
+
+      const historial = await this.repositorio.consultarHistorialAsignaciones(
+        docente.numeroIdentificacion
+      );
+      const asignacionesDTO = (Array.isArray(historial) ? historial : []).map((asig) =>
+        typeof asig.aDTO === 'function' ? asig.aDTO() : asig
+      );
+
+      return {
+        exito: true,
+        statusCode: 200,
+        codigo: 'DETALLE_DOCENTE_OBTENIDO',
+        mensaje: 'Información detallada del docente recuperada correctamente.',
+        docente: typeof docente.aDTO === 'function' ? docente.aDTO() : docente,
+        asignaciones: asignacionesDTO,
+      };
+    } catch (_error) {
+      // CA-05: Ante error al recuperar docente o historial, no entregar datos incompletos
+      await this._auditar({
+        usuarioResponsable: responsableLimpio,
+        accion: 'ERROR_DETALLE_DOCENTE',
+        entidad: 'docentes',
+        registroId: validacion.identificacionNormalizada,
+        valorAnterior: null,
+        valorNuevo: null,
+        resultado: 'Error',
+        detalle: 'Error de almacenamiento al recuperar el detalle completo del docente (RF-07 / CA-05).',
+      });
+
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_DETALLE_DOCENTE',
+        mensaje:
+          'No fue posible recuperar la información detallada del docente debido a un problema de almacenamiento. Intente nuevamente.',
+      };
+    }
   }
 
   /**

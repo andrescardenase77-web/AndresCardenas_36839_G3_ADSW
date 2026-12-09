@@ -1070,3 +1070,231 @@ a:focus-visible {
     width: 100%;
   }
 }
+
+/* ==============================================================================
+ * Consulta de Docentes — Filtros, Tabla Responsiva y Detalle (RF-07 / RNF-01 / RNF-20)
+ * ============================================================================== */
+.rejilla-filtros-docentes {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.5fr) minmax(140px, 0.8fr);
+  gap: 0.9rem 1rem;
+  align-items: start;
+}
+
+.rejilla-filtros-docentes .grupo-campo {
+  margin-bottom: 0;
+}
+
+.acciones-filtros {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.barra-resultados-docentes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 1.15rem 0 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--fondo-secundario);
+}
+
+.resumen-resultados-texto {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.tabla-responsiva {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--borde-suave);
+  border-radius: var(--radio-md);
+  background-color: var(--blanco);
+}
+
+.tabla-docentes {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 720px;
+  font-size: 0.86rem;
+}
+
+.tabla-docentes thead {
+  background: var(--degradado-institucional);
+  color: var(--blanco);
+}
+
+.tabla-docentes th {
+  text-align: left;
+  padding: 0.8rem 0.9rem;
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.tabla-docentes td {
+  padding: 0.8rem 0.9rem;
+  border-bottom: 1px solid var(--fondo-secundario);
+  color: var(--texto-principal);
+  vertical-align: middle;
+}
+
+.tabla-docentes tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tabla-docentes tbody tr:hover {
+  background-color: #f7fafd;
+}
+
+.celda-id-principal {
+  display: block;
+  font-weight: 600;
+  color: var(--azul-inicio);
+}
+
+.celda-id-tipo {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--texto-secundario);
+}
+
+.celda-correo {
+  word-break: break-word;
+}
+
+.acciones-fila-docente {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.btn-tabla {
+  padding: 0.38rem 0.68rem;
+  font-size: 0.77rem;
+  border-radius: var(--radio-sm);
+}
+
+.estado-vacio-docentes {
+  text-align: center;
+  padding: 2rem 1.25rem;
+  background-color: var(--fondo-secundario);
+  border: 1px solid var(--borde-suave);
+  border-radius: var(--radio-md);
+}
+
+.estado-vacio-titulo {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--azul-inicio);
+  margin-bottom: 0.35rem;
+}
+
+.estado-vacio-texto {
+  font-size: 0.87rem;
+  color: var(--texto-secundario);
+  margin-bottom: 1rem;
+}
+
+.modal-dialogo-detalle {
+  max-width: 640px;
+}
+
+.seccion-detalle-grupo {
+  margin-bottom: 1rem;
+}
+
+.seccion-detalle-grupo:last-child {
+  margin-bottom: 0;
+}
+
+.seccion-detalle-titulo {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--azul-inicio);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.5rem;
+}
+
+.rejilla-detalle-docente {
+  background-color: var(--fondo-secundario);
+  border: 1px solid var(--borde-suave);
+  border-radius: var(--radio-sm);
+  padding: 0.85rem 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1rem;
+  font-size: 0.85rem;
+}
+
+.lista-historial-asignaciones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.item-asignacion-detalle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.85rem;
+  background-color: var(--fondo-secundario);
+  border: 1px solid var(--borde-suave);
+  border-left: 3px solid var(--azul-inicio);
+  border-radius: var(--radio-sm);
+  font-size: 0.83rem;
+}
+
+.asignacion-curso-titulo {
+  font-weight: 600;
+  color: var(--texto-principal);
+}
+
+.asignacion-curso-fecha {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--texto-secundario);
+}
+
+.estado-carga-detalle {
+  text-align: center;
+  padding: 1.5rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--azul-inicio);
+}
+
+@media (max-width: 820px) {
+  .rejilla-filtros-docentes {
+    grid-template-columns: 1fr;
+  }
+
+  .acciones-filtros {
+    justify-content: stretch;
+  }
+
+  .acciones-filtros .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .rejilla-detalle-docente {
+    grid-template-columns: 1fr;
+  }
+}

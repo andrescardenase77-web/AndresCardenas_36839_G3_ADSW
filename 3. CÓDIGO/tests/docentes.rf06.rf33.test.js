@@ -600,9 +600,9 @@ test('Patrón Decorador + Contratos Turno 5/6: AuditoriaDocenteDecorador registr
   assert.equal(eventoAct.valorAnterior.nombres, 'Diana');
   assert.equal(eventoAct.valorNuevo.nombres, 'Diana Carolina');
 
-  // Firmas/stubs limpios para Camila (Turno 5) y Steven (Turno 6)
-  assert.equal((await fachada.consultarDocentes({})).statusCode, 501);
-  assert.equal((await fachada.obtenerDetalleDocente('1710034065')).statusCode, 501);
+  // Turno 5 (Camila — RF-07) ya implementado -> 200; Turno 6 (Steven — RF-32) sigue reservado -> 501
+  assert.equal((await fachada.consultarDocentes({})).statusCode, 200);
+  assert.equal((await fachada.obtenerDetalleDocente('1710034065')).statusCode, 200);
   assert.equal((await fachada.actualizarDocente('1710034065', {}, 'academica@cepeige.org')).statusCode, 501);
 });
 

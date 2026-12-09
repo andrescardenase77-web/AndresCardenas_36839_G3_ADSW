@@ -167,12 +167,13 @@ class RepositorioDocente {
   }
 
   /**
-   * Consulta docentes aplicando criterios combinables (contrato listo para Turno 5 — RF-07).
+   * Consulta docentes aplicando criterios combinables (Turno 5 — RF-07 / SCRUM-13).
    * @param {Object} [criterios]
    * @param {string} [criterios.identificacion]
+   * @param {string} [criterios.busqueda] Búsqueda por nombres, apellidos o área de conocimiento
    * @param {string} [criterios.nombres]
    * @param {string} [criterios.apellidos]
-   * @param {string} [criterios.texto] Búsqueda libre en identificación, nombres, apellidos o correo
+   * @param {string} [criterios.texto] Búsqueda libre en identificación, nombres, apellidos, correo o área
    * @param {string} [criterios.areaConocimiento]
    * @param {string} [criterios.estado] 'Activo' | 'Inactivo'
    * @returns {Promise<Docente[]>}
@@ -185,6 +186,20 @@ class RepositorioDocente {
     if (filtros.identificacion) {
       parametros.push(`%${String(filtros.identificacion).trim()}%`);
       condiciones.push(`numero_identificacion ILIKE $${parametros.length}`);
+    }
+
+    if (filtros.busqueda) {
+      const terminos = String(filtros.busqueda)
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      for (const termino of terminos) {
+        parametros.push(`%${termino}%`);
+        const idx = parametros.length;
+        condiciones.push(
+          `(nombres ILIKE $${idx} OR apellidos ILIKE $${idx} OR area_conocimiento ILIKE $${idx})`
+        );
+      }
     }
 
     if (filtros.nombres) {

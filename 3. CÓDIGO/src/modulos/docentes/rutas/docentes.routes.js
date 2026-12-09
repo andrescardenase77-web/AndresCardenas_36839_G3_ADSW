@@ -3,13 +3,13 @@
  * Se comunica exclusivamente con `GestionDocentesFachada` (Patrón Fachada) y valida
  * que la solicitud provenga de una sesión activa autorizada para el perfil Jefa Académica (FMT-01).
  *
- * Endpoints implementados en Turno 4 (Andrés Cárdenas):
- *  - POST   /api/docentes                  -> RF-06 Registrar docente (SCRUM-12)
- *  - DELETE /api/docentes/:identificacion  -> RF-33 Eliminar docente (baja lógica) (SCRUM-15)
+ * Endpoints implementados:
+ *  - POST   /api/docentes                  -> RF-06 Registrar docente (Turno 4: Andrés Cárdenas — SCRUM-12)
+ *  - GET    /api/docentes                  -> RF-07 Consultar docentes (Turno 5: Camila Bohórquez — SCRUM-13)
+ *  - GET    /api/docentes/:identificacion  -> RF-07 Detalle de docente (Turno 5: Camila Bohórquez — SCRUM-13)
+ *  - DELETE /api/docentes/:identificacion  -> RF-33 Eliminar docente (baja lógica) (Turno 4: Andrés Cárdenas — SCRUM-15)
  *
  * Espacio reservado:
- *  - GET    /api/docentes                  -> Turno 5 (Camila Bohórquez — RF-07 / SCRUM-13)
- *  - GET    /api/docentes/:identificacion  -> Turno 5 (Camila Bohórquez — RF-07 / SCRUM-13)
  *  - PUT    /api/docentes/:identificacion  -> Turno 6 (Steven Benalcázar — RF-32 / SCRUM-14)
  */
 const express = require('express');
@@ -115,11 +115,37 @@ function crearDocentesRouter(
 
   router.use(verificarAccesoDocentes);
 
-  // ============================================================================
-  // ESPACIO RESERVADO — TURNO 5 (Camila Bohórquez — RF-07 / SCRUM-13)
-  // ============================================================================
-  // GET /api/docentes -> fachadaInstancia.consultarDocentes(req.query)
-  // GET /api/docentes/:identificacion -> fachadaInstancia.obtenerDetalleDocente(req.params.identificacion)
+  /**
+   * GET /api/docentes — RF-07 Consultar docentes por criterios (Turno 5: Camila Bohórquez — SCRUM-13)
+   * Comunica exclusivamente con `GestionDocentesFachada.consultarDocentes(criterios, responsable)`.
+   */
+  router.get('/', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.consultarDocentes(req.query || {}, req.responsable);
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  /**
+   * GET /api/docentes/:identificacion — RF-07 Obtener detalle completo de un docente
+   * (Turno 5: Camila Bohórquez — SCRUM-13)
+   * Comunica exclusivamente con `GestionDocentesFachada.obtenerDetalleDocente(identificacion, responsable)`.
+   */
+  router.get('/:identificacion', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.obtenerDetalleDocente(
+        req.params.identificacion,
+        req.responsable
+      );
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   /**
    * POST /api/docentes — RF-06 Registrar docente (Turno 4: Andrés Cárdenas — SCRUM-12)

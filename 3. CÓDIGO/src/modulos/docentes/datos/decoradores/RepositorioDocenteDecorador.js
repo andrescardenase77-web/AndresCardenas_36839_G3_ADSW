@@ -23,20 +23,20 @@ class RepositorioDocenteDecorador {
     return this.repositorio.existeCorreo(correo, excluirIdentificacion);
   }
 
-  guardar(docente, _contextoAuditoria) {
-    return this.repositorio.guardar(docente);
+  guardar(docente, contextoAuditoria) {
+    return this.repositorio.guardar(docente, contextoAuditoria);
   }
 
   buscar(criterios) {
     return this.repositorio.buscar(criterios);
   }
 
-  actualizar(docente, _contextoAuditoria) {
-    return this.repositorio.actualizar(docente);
+  actualizar(docente, contextoAuditoria) {
+    return this.repositorio.actualizar(docente, contextoAuditoria);
   }
 
-  cambiarEstado(identificacion, estado, _contextoAuditoria) {
-    return this.repositorio.cambiarEstado(identificacion, estado);
+  cambiarEstado(identificacion, estado, contextoAuditoria) {
+    return this.repositorio.cambiarEstado(identificacion, estado, contextoAuditoria);
   }
 
   consultarAsignacionesVigentes(identificacion) {
@@ -48,6 +48,20 @@ class RepositorioDocenteDecorador {
       return this.repositorio.consultarHistorialAsignaciones(identificacion);
     }
     return Promise.resolve([]);
+  }
+
+  registrarEventoAuditoria(evento) {
+    if (typeof this.repositorio.registrarEventoAuditoria === 'function') {
+      return this.repositorio.registrarEventoAuditoria(evento);
+    }
+    return Promise.resolve();
+  }
+
+  obtenerMetricasConsultas() {
+    if (typeof this.repositorio.obtenerMetricasConsultas === 'function') {
+      return this.repositorio.obtenerMetricasConsultas();
+    }
+    return null;
   }
 }
 
