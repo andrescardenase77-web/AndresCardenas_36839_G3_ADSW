@@ -602,3 +602,148 @@ a:focus-visible {
     max-width: 1400px;
   }
 }
+
+/* ==============================================================================
+ * Cambio de contraseña — Indicador visual de política FMT-02 (RF-05 / RNF-02)
+ * ============================================================================== */
+.tarjeta-cambio-password {
+  max-width: 520px;
+}
+
+.panel-politica-fmt02 {
+  background-color: var(--fondo-secundario);
+  border: 1px solid var(--borde-suave);
+  border-radius: var(--radio-md);
+  padding: 0.9rem 1rem;
+  margin-bottom: 1.15rem;
+}
+
+.politica-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.politica-titulo {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--azul-inicio);
+}
+
+.politica-estado-texto {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.politica-estado-texto.estado-completa {
+  color: var(--exito-texto);
+}
+
+.politica-estado-texto.estado-media {
+  color: var(--advertencia-texto);
+}
+
+.politica-estado-texto.estado-baja {
+  color: var(--error-texto);
+}
+
+.barra-fortaleza {
+  width: 100%;
+  height: 6px;
+  background-color: var(--borde-suave);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+
+.barra-fortaleza-progreso {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background-color: var(--error-borde);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.barra-fortaleza-progreso.nivel-bajo {
+  background-color: var(--error-borde);
+}
+
+.barra-fortaleza-progreso.nivel-medio {
+  background-color: var(--naranja-primario);
+}
+
+.barra-fortaleza-progreso.nivel-alto {
+  background-color: var(--exito-borde);
+}
+
+.lista-reglas-fmt02 {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+}
+
+.regla-fmt02 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--texto-secundario);
+  transition: color 0.15s ease;
+}
+
+.regla-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  background-color: var(--blanco);
+  border: 1.5px solid var(--borde-suave);
+  color: var(--texto-secundario);
+}
+
+.regla-fmt02.cumplida {
+  color: var(--exito-texto);
+  font-weight: 600;
+}
+
+.regla-fmt02.cumplida .regla-icono {
+  background-color: var(--exito-borde);
+  border-color: var(--exito-borde);
+  color: var(--blanco);
+}
+
+.regla-fmt02.incumplida {
+  color: var(--error-texto);
+}
+
+.regla-fmt02.incumplida .regla-icono {
+  background-color: var(--error-fondo);
+  border-color: var(--error-borde);
+  color: var(--error-texto);
+}
+
+.acciones-post-cambio {
+  margin-top: 0.85rem;
+  display: none;
+}
+
+.acciones-post-cambio.visible {
+  display: block;
+}
+
+.oculto {
+  display: none !important;
+}

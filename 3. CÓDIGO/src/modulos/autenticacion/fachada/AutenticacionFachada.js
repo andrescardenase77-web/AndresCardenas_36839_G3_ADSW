@@ -9,12 +9,13 @@
  *
  * Responsabilidades por turno:
  *  - Turno 1 (Andrés Cárdenas — SCRUM-9 / RF-04): iniciarSesion, obtenerSesion, cerrarSesion (IMPLEMENTADO)
- *  - Turno 2 (Camila Bohórquez — SCRUM-10 / RF-05): cambiarContrasena (CONTRATO/STUB LISTO)
+ *  - Turno 2 (Camila Bohórquez — SCRUM-10 / RF-05): cambiarContrasena (IMPLEMENTADO)
  *  - Turno 3 (Steven Benalcázar — SCRUM-11 / RF-27): recuperarContrasena, restablecerContrasena (CONTRATO/STUB LISTO)
  */
 const RepositorioUsuario = require('../datos/RepositorioUsuario');
 const AuditoriaUsuarioDecorador = require('../datos/decoradores/AuditoriaUsuarioDecorador');
 const ValidadorCredenciales = require('../logica/ValidadorCredenciales');
+const ValidadorPoliticaContrasena = require('../logica/ValidadorPoliticaContrasena');
 const ServicioHash = require('../logica/ServicioHash');
 const { GestorSesionPermisos } = require('../logica/GestorSesionPermisos');
 const politicaDefecto = require('../logica/PoliticaAcceso');
@@ -29,14 +30,16 @@ class AutenticacionFachada {
    */
   constructor({
     repositorio = null,
-    validador = new ValidadorCredenciales(),
+    validador = null,
+    validadorPolitica = new ValidadorPoliticaContrasena(),
     servicioHash = new ServicioHash(),
     gestorSesion = new GestorSesionPermisos(),
     politica = politicaDefecto,
   } = {}) {
     this.repositorio =
       repositorio || new AuditoriaUsuarioDecorador(new RepositorioUsuario());
-    this.validador = validador;
+    this.validadorPolitica = validadorPolitica;
+    this.validador = validador || new ValidadorCredenciales(validadorPolitica);
     this.servicioHash = servicioHash;
     this.gestorSesion = gestorSesion;
     this.politica = {
@@ -269,26 +272,302 @@ class AutenticacionFachada {
   // ============================================================================
 
   /**
-   * RF-05 / CU-01.2 — Cambiar contraseña (Turno 2: Camila Bohórquez — SCRUM-10).
-   * Subsistemas listos para usar:
-   *  - `this.validador.validarPoliticaContrasena(nueva)` (FMT-02)
-   *  - `this.servicioHash.verificarContrasena(actual, usuario.contrasenaHash)`
-   *  - `this.servicioHash.generarHash(nueva)`
-   *  - `this.repositorio.actualizarContrasena(usuario, nuevoHash, { contrasenaTemporal: false })`
+   * RF-05 / CU-01.2 — Cambiar contraseña (Turno 2: Camila Bohórquez — SCRUM-10, SCRUM-32, SCRUM-33).
+   * Cumple FMT-02, RNF-02, RNF-10 (atomicidad), RNF-11 (auditoría sin secretos), RNF-15 (sal + scrypt)
+   * y criterios de aceptación CA-01, CA-02 y CA-03.
    *
    * @param {string} correo
-   * @param {string} actual
-   * @param {string} nueva
+   * @param {string} contrasenaActual
+   * @param {string} nuevaContrasena
    * @param {string} confirmacion
+   * @param {Object} [opciones]
+   * @param {string} [opciones.idSesion] Identificador de la sesión autenticada (normal o restringida)
+   * @param {boolean} [opciones.requerirIdSesion=false] Si es true, exige `idSesion` explícito (capa HTTP)
    * @returns {Promise<Object>}
    */
-  async cambiarContrasena(correo, actual, nueva, confirmacion) {
-    const error = new Error(
-      'Operación cambiarContrasena (RF-05) reservada para implementación en Turno 2.'
+  async cambiarContrasena(
+    correo,
+    contrasenaActual,
+    nuevaContrasena,
+    confirmacion,
+    opciones = {}
+  ) {
+    const idSesion = typeof opciones.idSesion === 'string' ? opciones.idSesion.trim() : '';
+    const requerirIdSesion = Boolean(opciones.requerirIdSesion);
+    const correoNormalizado = this.validador.normalizarCorreo(correo);
+
+    // 1. Verificar que el usuario esté autenticado con una sesión vigente (normal o restringida)
+    let sesionActiva = null;
+    let correoEfectivo = correoNormalizado;
+
+    if (idSesion) {
+      sesionActiva = await this.repositorio.buscarSesionPorId(idSesion);
+      if (!sesionActiva || !sesionActiva.activa) {
+        await this._auditar({
+          usuarioResponsable: correoNormalizado || 'anonimo',
+          accion: 'CAMBIO_CONTRASENA_FALLIDO',
+          entidad: 'usuarios',
+          registroId: correoNormalizado || null,
+          resultado: 'Fallido',
+          detalle: 'Intento de cambio de contraseña con sesión inexistente o finalizada.',
+        });
+
+        return {
+          exito: false,
+          statusCode: 401,
+          codigo: 'SESION_INVALIDA',
+          mensaje: 'Su sesión no es válida o ha finalizado. Inicie sesión nuevamente.',
+        };
+      }
+
+      if (correoNormalizado && correoNormalizado !== sesionActiva.usuarioCorreo) {
+        await this._auditar({
+          usuarioResponsable: sesionActiva.usuarioCorreo,
+          accion: 'CAMBIO_CONTRASENA_FALLIDO',
+          entidad: 'usuarios',
+          registroId: correoNormalizado,
+          resultado: 'Fallido',
+          detalle: 'Intento de cambio de contraseña para un correo distinto al de la sesión activa.',
+        });
+
+        return {
+          exito: false,
+          statusCode: 403,
+          codigo: 'SESION_NO_AUTORIZADA',
+          mensaje: 'No tiene autorización para modificar la contraseña de otra cuenta.',
+        };
+      }
+
+      correoEfectivo = sesionActiva.usuarioCorreo;
+    } else {
+      if (requerirIdSesion) {
+        await this._auditar({
+          usuarioResponsable: correoNormalizado || 'anonimo',
+          accion: 'CAMBIO_CONTRASENA_FALLIDO',
+          entidad: 'usuarios',
+          registroId: correoNormalizado || null,
+          resultado: 'Fallido',
+          detalle: 'Intento de cambio de contraseña sin identificador de sesión.',
+        });
+
+        return {
+          exito: false,
+          statusCode: 401,
+          codigo: 'SESION_REQUERIDA',
+          mensaje: 'Debe iniciar sesión para cambiar su contraseña.',
+        };
+      }
+
+      if (!correoNormalizado || !this.validador.validarFormatoCorreo(correoNormalizado)) {
+        return {
+          exito: false,
+          statusCode: 400,
+          codigo: 'CORREO_INVALIDO',
+          mensaje: 'El correo electrónico institucional no es válido.',
+          erroresCampos: {
+            correo: 'El correo electrónico institucional no cumple el formato requerido.',
+          },
+        };
+      }
+
+      if (typeof this.repositorio.buscarSesionActivaPorCorreo === 'function') {
+        sesionActiva = await this.repositorio.buscarSesionActivaPorCorreo(correoNormalizado);
+      }
+
+      if (!sesionActiva || !sesionActiva.activa) {
+        await this._auditar({
+          usuarioResponsable: correoNormalizado,
+          accion: 'CAMBIO_CONTRASENA_FALLIDO',
+          entidad: 'usuarios',
+          registroId: correoNormalizado,
+          resultado: 'Fallido',
+          detalle: 'Intento de cambio de contraseña sin sesión autenticada activa.',
+        });
+
+        return {
+          exito: false,
+          statusCode: 401,
+          codigo: 'SESION_INVALIDA',
+          mensaje: 'Debe contar con una sesión autenticada activa para cambiar su contraseña.',
+        };
+      }
+    }
+
+    // 2. Validar obligatoriedad, política estricta FMT-02 y coincidencia exacta de confirmación (CA-02)
+    const validacion = this.validadorPolitica.validarCamposCambio({
+      contrasenaActual,
+      nuevaContrasena,
+      confirmacion,
+    });
+
+    if (!validacion.valido) {
+      await this._auditar({
+        usuarioResponsable: correoEfectivo,
+        accion: 'CAMBIO_CONTRASENA_FALLIDO',
+        entidad: 'usuarios',
+        registroId: correoEfectivo,
+        resultado: 'Fallido',
+        detalle:
+          validacion.codigo === 'CAMPOS_INCOMPLETOS'
+            ? 'Campos obligatorios incompletos al solicitar cambio de contraseña.'
+            : validacion.codigo === 'CONFIRMACION_NO_COINCIDE'
+              ? 'La confirmación no coincidió con la nueva contraseña.'
+              : 'La nueva contraseña incumplió la política de seguridad FMT-02.',
+      });
+
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: validacion.codigo,
+        mensaje: validacion.mensajeGeneral,
+        erroresCampos: validacion.erroresCampos,
+        reglasPolitica: validacion.reglas,
+      };
+    }
+
+    // 3. Verificar existencia y estado activo de la cuenta
+    const usuario = await this.repositorio.buscarPorCorreo(correoEfectivo);
+    if (!usuario || !usuario.estaActivo()) {
+      await this._auditar({
+        usuarioResponsable: correoEfectivo,
+        accion: 'CAMBIO_CONTRASENA_FALLIDO',
+        entidad: 'usuarios',
+        registroId: correoEfectivo,
+        resultado: 'Fallido',
+        detalle: usuario
+          ? 'Intento de cambio de contraseña sobre una cuenta inactiva.'
+          : 'Intento de cambio de contraseña sobre una cuenta inexistente.',
+      });
+
+      return {
+        exito: false,
+        statusCode: usuario ? 403 : 404,
+        codigo: usuario ? 'CUENTA_INACTIVA' : 'USUARIO_NO_ENCONTRADO',
+        mensaje: usuario
+          ? 'La cuenta de usuario se encuentra inactiva. Comuníquese con el Jefe TICS.'
+          : 'No se encontró una cuenta de usuario asociada a su sesión.',
+      };
+    }
+
+    // 4. Verificar que la contraseña actual coincida con el hash almacenado (CA-02)
+    const actualValida = await this.servicioHash.verificarContrasena(
+      contrasenaActual,
+      usuario.contrasenaHash
     );
-    error.statusCode = 501;
-    error.code = 'NO_IMPLEMENTADO_TURNO_2';
-    throw error;
+    if (!actualValida) {
+      await this._auditar({
+        usuarioResponsable: usuario.correo,
+        accion: 'CAMBIO_CONTRASENA_FALLIDO',
+        entidad: 'usuarios',
+        registroId: usuario.correo,
+        resultado: 'Fallido',
+        detalle: 'La contraseña actual ingresada no coincide con la contraseña vigente.',
+      });
+
+      return {
+        exito: false,
+        statusCode: 401,
+        codigo: 'CONTRASENA_ACTUAL_INCORRECTA',
+        mensaje: 'La contraseña actual ingresada es incorrecta.',
+        erroresCampos: {
+          contrasenaActual: 'La contraseña actual no coincide con la registrada en su cuenta.',
+        },
+      };
+    }
+
+    // 5. Verificar que la nueva contraseña sea diferente de la vigente (CA-02)
+    const esIgualAVigente = await this.servicioHash.verificarContrasena(
+      nuevaContrasena,
+      usuario.contrasenaHash
+    );
+    if (esIgualAVigente) {
+      await this._auditar({
+        usuarioResponsable: usuario.correo,
+        accion: 'CAMBIO_CONTRASENA_FALLIDO',
+        entidad: 'usuarios',
+        registroId: usuario.correo,
+        resultado: 'Fallido',
+        detalle: 'La nueva contraseña ingresada es idéntica a la contraseña vigente.',
+      });
+
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: 'CONTRASENA_IGUAL_ACTUAL',
+        mensaje: 'La nueva contraseña debe ser diferente de la contraseña actual.',
+        erroresCampos: {
+          nuevaContrasena: 'Ingrese una contraseña distinta a su contraseña actual.',
+        },
+      };
+    }
+
+    // 6. Proteger nueva contraseña con derivación criptográfica y sal individual (RNF-15)
+    const nuevoHash = await this.servicioHash.generarHash(nuevaContrasena);
+
+    // 7. Si la sesión está restringida por contraseña temporal, preparar promoción a sesión normal
+    const eraRestringida = Boolean(sesionActiva && sesionActiva.restringidaCambioPassword);
+    let sesionActualizacion = null;
+    if (eraRestringida) {
+      const permisosNormales = this.gestorSesion.obtenerPermisosPorPerfil(usuario.perfil);
+      sesionActualizacion = {
+        idSesion: sesionActiva.idSesion,
+        permisos: permisosNormales,
+      };
+    }
+
+    // 8. Persistencia atómica (RNF-10 / CA-01 / CA-03): invalida clave anterior,
+    //    desactiva contrasenaTemporal y promueve sesión restringida en una sola transacción.
+    try {
+      const usuarioActualizado = await this.repositorio.actualizarContrasena(usuario, nuevoHash, {
+        contrasenaTemporal: false,
+        sesionActualizacion,
+      });
+
+      if (!usuarioActualizado) {
+        await this._auditar({
+          usuarioResponsable: usuario.correo,
+          accion: 'ERROR_CAMBIO_CONTRASENA',
+          entidad: 'usuarios',
+          registroId: usuario.correo,
+          resultado: 'Error',
+          detalle: 'No se confirmó la actualización de contraseña en el almacenamiento.',
+        });
+
+        return {
+          exito: false,
+          statusCode: 500,
+          codigo: 'ERROR_ACTUALIZACION_CONTRASENA',
+          mensaje:
+            'No fue posible guardar la nueva contraseña. Su contraseña anterior se mantiene vigente; intente nuevamente.',
+        };
+      }
+
+      const sesionActualizada = sesionActiva
+        ? await this.repositorio.buscarSesionPorId(sesionActiva.idSesion)
+        : null;
+
+      return {
+        exito: true,
+        statusCode: 200,
+        codigo: 'CONTRASENA_ACTUALIZADA',
+        mensaje: eraRestringida
+          ? 'Contraseña actualizada correctamente. Ya dispone de acceso completo al sistema.'
+          : 'Contraseña actualizada correctamente.',
+        usuario: usuarioActualizado.aDTO(),
+        sesion: sesionActualizada ? sesionActualizada.aDTO() : null,
+        redirigirA: '/panel.html',
+      };
+    } catch (_error) {
+      // CA-03 / RNF-10: Ante error de almacenamiento, conservar íntegramente el estado anterior
+      // AuditoriaUsuarioDecorador ya registró el evento `ERROR_CAMBIO_CONTRASENA` sin secretos.
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_ACTUALIZACION_CONTRASENA',
+        mensaje:
+          'Ocurrió un problema al guardar la nueva contraseña. Su contraseña anterior sigue vigente; intente nuevamente.',
+      };
+    }
   }
 
   /**

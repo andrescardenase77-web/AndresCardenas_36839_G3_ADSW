@@ -38,6 +38,10 @@ class RepositorioUsuarioDecorador {
     return this.repositorio.buscarSesionPorId(idSesion);
   }
 
+  buscarSesionActivaPorCorreo(correo) {
+    return this.repositorio.buscarSesionActivaPorCorreo(correo);
+  }
+
   cerrarSesion(idSesion) {
     return this.repositorio.cerrarSesion(idSesion);
   }

@@ -189,28 +189,51 @@ class AuditoriaUsuarioDecorador extends RepositorioUsuarioDecorador {
   }
 
   /**
-   * Intercepta actualización de contraseña sin almacenar jamás contraseñas ni hashes (RNF-11, RNF-15).
+   * Intercepta actualización de contraseña (exitosa o con error de almacenamiento)
+   * sin almacenar jamás contraseñas ni hashes (RNF-10, RNF-11, RNF-15).
    */
   async actualizarContrasena(usuario, hash, opciones = {}) {
     const correo = typeof usuario === 'string' ? usuario : usuario.correo;
-    const eraTemporal = typeof usuario === 'object' && usuario ? Boolean(usuario.contrasenaTemporal) : null;
+    const eraTemporal =
+      typeof usuario === 'object' && usuario ? Boolean(usuario.contrasenaTemporal) : null;
+    const promueveSesion = Boolean(opciones && opciones.sesionActualizacion);
 
-    const actualizado = await super.actualizarContrasena(usuario, hash, opciones);
+    try {
+      const actualizado = await super.actualizarContrasena(usuario, hash, opciones);
 
-    if (actualizado) {
+      if (actualizado) {
+        await this.registrarEventoAuditoria({
+          usuarioResponsable: correo,
+          accion: 'CAMBIO_CONTRASENA',
+          entidad: 'usuarios',
+          registroId: actualizado.correo,
+          valorAnterior: eraTemporal !== null ? { contrasenaTemporal: eraTemporal } : null,
+          valorNuevo: {
+            contrasenaTemporal: actualizado.contrasenaTemporal,
+            sesionHabilitada: promueveSesion,
+          },
+          resultado: 'Exito',
+          detalle: promueveSesion
+            ? 'Contraseña actualizada y sesión restringida promovida a acceso normal (credenciales omitidas por política RNF-15).'
+            : 'Contraseña actualizada de forma segura (credenciales omitidas por política RNF-15).',
+        });
+      }
+
+      return actualizado;
+    } catch (error) {
       await this.registrarEventoAuditoria({
-        usuarioResponsable: correo,
-        accion: 'CAMBIO_CONTRASENA',
+        usuarioResponsable: correo || 'sistema',
+        accion: 'ERROR_CAMBIO_CONTRASENA',
         entidad: 'usuarios',
-        registroId: actualizado.correo,
+        registroId: correo || null,
         valorAnterior: eraTemporal !== null ? { contrasenaTemporal: eraTemporal } : null,
-        valorNuevo: { contrasenaTemporal: actualizado.contrasenaTemporal },
-        resultado: 'Exito',
-        detalle: 'Contraseña actualizada de forma segura (credenciales omitidas por política RNF-15).',
+        valorNuevo: null,
+        resultado: 'Error',
+        detalle:
+          'Fallo de almacenamiento al actualizar la contraseña; se conservó íntegramente el estado anterior (RNF-10).',
       });
+      throw error;
     }
-
-    return actualizado;
   }
 
   /**

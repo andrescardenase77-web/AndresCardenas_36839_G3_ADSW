@@ -55,12 +55,43 @@ function crearAuthRouter(fachadaInstancia = new AutenticacionFachada()) {
     }
   });
 
-  // ============================================================================
-  // PUNTOS DE MONTAJE PARA TURNOS 2 Y 3 (integración sin conflictos sobre main)
-  // ============================================================================
+  /**
+   * PUT /api/auth/cambiar-contrasena — RF-05 Cambiar contraseña (Turno 2: Camila Bohórquez — SCRUM-10)
+   * Comunica únicamente con `AutenticacionFachada.cambiarContrasena(...)` (Patrón Fachada).
+   */
+  router.put('/cambiar-contrasena', async (req, res, next) => {
+    try {
+      const {
+        correo,
+        contrasenaActual,
+        nuevaContrasena,
+        confirmacion,
+        idSesion: idSesionBody,
+      } = req.body || {};
 
-  // TURNO 2 (Camila Bohórquez — SCRUM-10 / RF-05: Cambiar contraseña):
-  // router.post('/cambiar-password', async (req, res, next) => { ... fachadaInstancia.cambiarContrasena(...) });
+      const authHeader = req.get('authorization') || '';
+      const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+      const idSesion = req.get('x-sesion-id') || bearerToken || idSesionBody || '';
+
+      const resultado = await fachadaInstancia.cambiarContrasena(
+        correo,
+        contrasenaActual,
+        nuevaContrasena,
+        confirmacion,
+        { idSesion, requerirIdSesion: true }
+      );
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  // ============================================================================
+  // PUNTO DE MONTAJE PARA TURNO 3 (integración sin conflictos sobre main)
+  // ============================================================================
 
   // TURNO 3 (Steven Daniel Benalcázar — SCRUM-11 / RF-27: Recuperar y restablecer contraseña):
   // router.post('/recuperar-password', async (req, res, next) => { ... fachadaInstancia.recuperarContrasena(...) });

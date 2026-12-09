@@ -3,15 +3,18 @@
  * Trazabilidad: FMT-02 (política de contraseñas), FMT-03 (formato correo en minúsculas),
  *               RF-04 flujos 4.a y 4.b, y soporte listo para RF-05 / RF-27.
  */
-const {
-  LONGITUD_MIN_CONTRASENA,
-  LONGITUD_MAX_CONTRASENA,
-} = require('./PoliticaAcceso');
+const ValidadorPoliticaContrasena = require('./ValidadorPoliticaContrasena');
 
 // Formato usuario@dominio (FMT-03)
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 class ValidadorCredenciales {
+  /**
+   * @param {ValidadorPoliticaContrasena} [validadorPolitica]
+   */
+  constructor(validadorPolitica = new ValidadorPoliticaContrasena()) {
+    this.validadorPolitica = validadorPolitica;
+  }
   /**
    * Normaliza el correo eliminando espacios extremos y convirtiéndolo a minúsculas (FMT-03).
    * @param {string} correo
@@ -92,38 +95,13 @@ class ValidadorCredenciales {
   }
 
   /**
-   * Valida la política de contraseñas establecida en FMT-02 (listo para Turno 2 RF-05 y Turno 3 RF-27):
-   * 8 a 64 caracteres, al menos 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial.
+   * Delega la validación de la política de contraseñas FMT-02 al subsistema
+   * reutilizable `ValidadorPoliticaContrasena` para evitar duplicación de reglas (RNF-18).
    * @param {string} contrasena
-   * @returns {{ valida: boolean, errores: string[] }}
+   * @returns {{ valida: boolean, reglas: Object, errores: string[] }}
    */
   validarPoliticaContrasena(contrasena) {
-    const errores = [];
-    if (typeof contrasena !== 'string') {
-      return { valida: false, errores: ['La contraseña es obligatoria.'] };
-    }
-    if (contrasena.length < LONGITUD_MIN_CONTRASENA || contrasena.length > LONGITUD_MAX_CONTRASENA) {
-      errores.push(
-        `La contraseña debe tener entre ${LONGITUD_MIN_CONTRASENA} y ${LONGITUD_MAX_CONTRASENA} caracteres.`
-      );
-    }
-    if (!/[A-Z]/.test(contrasena)) {
-      errores.push('La contraseña debe incluir al menos una letra mayúscula.');
-    }
-    if (!/[a-z]/.test(contrasena)) {
-      errores.push('La contraseña debe incluir al menos una letra minúscula.');
-    }
-    if (!/[0-9]/.test(contrasena)) {
-      errores.push('La contraseña debe incluir al menos un número.');
-    }
-    if (!/[^A-Za-z0-9\s]/.test(contrasena)) {
-      errores.push('La contraseña debe incluir al menos un carácter especial.');
-    }
-
-    return {
-      valida: errores.length === 0,
-      errores,
-    };
+    return this.validadorPolitica.validarPolitica(contrasena);
   }
 }
 
