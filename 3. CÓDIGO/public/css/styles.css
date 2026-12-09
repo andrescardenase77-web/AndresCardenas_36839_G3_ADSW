@@ -802,3 +802,271 @@ a:focus-visible {
   color: var(--azul-fin);
   outline: none;
 }
+
+/* ==============================================================================
+ * Gestión de Docentes — CU-03 / Sprint 2 (RF-06, RF-07, RF-32, RF-33 / RNF-20)
+ * ============================================================================== */
+.rejilla-formulario-docente {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.rejilla-formulario-docente .grupo-campo {
+  margin-bottom: 0;
+}
+
+.campo-ancho-completo {
+  grid-column: 1 / -1;
+}
+
+.acciones-formulario {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1.4rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--fondo-secundario);
+}
+
+.seccion-modulo {
+  margin-bottom: 1.5rem;
+}
+
+.tarjeta-encabezado-compacto {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.2rem 1.5rem;
+}
+
+.insignia-estado {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.insignia-activo {
+  background-color: var(--exito-fondo);
+  color: var(--exito-texto);
+  border: 1px solid var(--exito-borde);
+}
+
+.insignia-inactivo {
+  background-color: var(--fondo-secundario);
+  color: var(--texto-secundario);
+  border: 1px solid var(--borde-suave);
+}
+
+.btn-peligro {
+  background-color: var(--error-borde);
+  color: var(--blanco);
+  border-color: var(--error-borde);
+}
+
+.btn-peligro:hover:not(:disabled) {
+  background-color: #9b2c2c;
+  border-color: #9b2c2c;
+  color: var(--blanco);
+  text-decoration: none;
+}
+
+.btn-peligro-secundario {
+  background-color: var(--blanco);
+  color: var(--error-texto);
+  border-color: var(--error-borde);
+}
+
+.btn-peligro-secundario:hover:not(:disabled) {
+  background-color: var(--error-fondo);
+  text-decoration: none;
+}
+
+.tarjeta-resumen-reciente {
+  margin-top: 1.25rem;
+  padding: 1rem 1.2rem;
+  border-radius: var(--radio-md);
+  background-color: var(--info-fondo);
+  border: 1px solid rgba(2, 86, 159, 0.22);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.resumen-reciente-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.resumen-reciente-titulo {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--azul-inicio);
+}
+
+.resumen-reciente-meta {
+  font-size: 0.82rem;
+  color: var(--texto-secundario);
+  word-break: break-word;
+}
+
+.contenedor-reservado {
+  padding: 1.25rem;
+  border-radius: var(--radio-md);
+  border: 1.5px dashed var(--borde-suave);
+  background-color: var(--fondo-secundario);
+  color: var(--texto-secundario);
+  font-size: 0.88rem;
+}
+
+.contenedor-reservado + .contenedor-reservado {
+  margin-top: 1rem;
+}
+
+.contenedor-reservado strong {
+  color: var(--azul-inicio);
+}
+
+/* Modal institucional accesible (RF-33 / RF-32) */
+.modal-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: rgba(26, 43, 60, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.modal-fondo.oculto {
+  display: none !important;
+}
+
+.modal-dialogo {
+  width: 100%;
+  max-width: 540px;
+  background-color: var(--blanco);
+  border-radius: var(--radio-lg);
+  box-shadow: 0 20px 50px rgba(2, 86, 159, 0.28);
+  border: 1px solid rgba(2, 86, 159, 0.14);
+  overflow: hidden;
+}
+
+.modal-encabezado {
+  background: var(--degradado-institucional);
+  color: var(--blanco);
+  padding: 1.15rem 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.modal-encabezado h2 {
+  font-size: 1.12rem;
+  color: var(--blanco);
+}
+
+.btn-cerrar-modal {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: var(--blanco);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radio-sm);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-cerrar-modal:hover,
+.btn-cerrar-modal:focus-visible {
+  background: rgba(255, 255, 255, 0.28);
+  outline: none;
+}
+
+.modal-cuerpo {
+  padding: 1.4rem;
+}
+
+.modal-resumen-docente {
+  background-color: var(--fondo-secundario);
+  border: 1px solid var(--borde-suave);
+  border-left: 4px solid var(--naranja-primario);
+  border-radius: var(--radio-sm);
+  padding: 0.9rem 1rem;
+  margin: 0.9rem 0 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+  font-size: 0.84rem;
+}
+
+.modal-dato-etiqueta {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.modal-dato-valor {
+  display: block;
+  font-weight: 600;
+  color: var(--texto-principal);
+  word-break: break-word;
+}
+
+.lista-asignaciones-bloqueo {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.83rem;
+}
+
+.modal-pie {
+  padding: 1rem 1.4rem;
+  background-color: var(--fondo-secundario);
+  border-top: 1px solid var(--borde-suave);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .rejilla-formulario-docente,
+  .modal-resumen-docente {
+    grid-template-columns: 1fr;
+  }
+
+  .acciones-formulario,
+  .modal-pie {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .acciones-formulario .btn,
+  .modal-pie .btn {
+    width: 100%;
+  }
+}

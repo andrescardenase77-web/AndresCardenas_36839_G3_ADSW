@@ -1,0 +1,130 @@
+@startuml
+/'
+Archivo: seq_RF33_eliminar_docente.puml
+Versión: v1.0 | Fecha: 2026-12-09 | Autor: Andrés Cárdenas (Equipo G3: Cárdenas, Bohórquez, Benalcázar)
+Trazabilidad: SCRUM-15 (SCRUM-51..SCRUM-54) -> RF-33 Eliminar docente (baja lógica) -> CU-03 -> Sprint 2 (Turno 4)
+Patrones aplicados:
+  - Fachada: GestionDocentesFachada (evolución de ControlDocente en CU03_GestionarDocentes.puml)
+  - Decorador: AuditoriaDocenteDecorador envuelve RepositorioDocente (RNF-11)
+Criterios cubiertos: CA-01, CA-02, CA-03, CA-04 | Normas: FMT-01, RNF-02, RNF-08, RNF-10, RNF-11
+'/
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Jefa Académica" as Actor
+boundary "PantallaGestionDocentes\n<<boundary>>" as Vista
+control "GestionDocentesFachada\n<<facade / ControlDocente>>" as Fachada
+participant "AuditoriaDocenteDecorador\n<<decorator / RNF-11>>" as Auditor
+database "RepositorioDocente\n<<repository>>" as Repo
+entity "Docente\n<<entity>>" as Docente
+entity "AsignacionDocente\n<<entity>>" as Asignacion
+
+Actor -> Vista : selecciona "Eliminar" en un docente
+activate Vista
+Vista -> Vista : abrirModalEliminarDocente(docente)\nconfirmarEliminacion()
+Vista --> Actor : presenta diálogo modal de confirmación explícita\ncon datos del docente e impacto de la baja lógica
+
+alt CA-03 (Cancelación): La Jefa Académica cancela en el modal
+    Actor -> Vista : pulsa "Cancelar" o cierra el diálogo
+    Vista -> Vista : cerrarModalEliminarDocente()
+    Vista --> Actor : cierra diálogo sin modificar el docente
+else Confirmación explícita de eliminación lógica
+    Actor -> Vista : pulsa "Confirmar eliminación lógica"
+    Vista -> Fachada : DELETE /api/docentes/:identificacion (x-sesion-id)\neliminarDocente(identificacion, responsable)
+    activate Fachada
+
+    note over Fachada
+      La ruta `/api/docentes/:identificacion` verifica previamente
+      sesión activa y perfil autorizado `Jefa Académica` (FMT-01).
+    end note
+
+    Fachada -> Auditor : buscarPorIdentificacion(identificacion)
+    activate Auditor
+    Auditor -> Repo : buscarPorIdentificacion(identificacion)
+    activate Repo
+    Repo --> Auditor : docente : Docente | null
+    deactivate Repo
+    Auditor --> Fachada : docente
+    deactivate Auditor
+
+    alt Docente no encontrado
+        Fachada -> Auditor : registrarEventoAuditoria(ELIMINACION_DOCENTE_NO_ENCONTRADO)
+        activate Auditor
+        Auditor --> Fachada : evento registrado
+        deactivate Auditor
+        Fachada --> Vista : 404 { exito: false, codigo: DOCENTE_NO_ENCONTRADO }
+        Vista -> Vista : mostrarResultado(mensajeError)
+        Vista --> Actor : informa que el docente no existe
+    else Docente encontrado
+        Fachada -> Docente : estaActivo()
+        activate Docente
+        Docente --> Fachada : activo : boolean
+        deactivate Docente
+
+        alt CA-03: Docente ya se encuentra en estado Inactivo
+            Fachada -> Auditor : registrarEventoAuditoria(ELIMINACION_DOCENTE_YA_INACTIVO)
+            activate Auditor
+            Auditor --> Fachada : evento registrado
+            deactivate Auditor
+            Fachada --> Vista : 409 { exito: false, codigo: DOCENTE_YA_INACTIVO,\nmensaje: "El docente ya fue eliminado lógicamente." }
+            Vista -> Vista : mostrarResultado(mensajeAdvertencia)
+            Vista --> Actor : informa "El docente ya fue eliminado lógicamente."\ny detiene la operación
+        else Docente en estado Activo
+            Fachada -> Auditor : consultarAsignacionesVigentes(docente.numeroIdentificacion)
+            activate Auditor
+            Auditor -> Repo : consultarAsignacionesVigentes(identificacion)
+            activate Repo
+            Repo -> Asignacion : SELECT WHERE estado IN ('EnEjecucion', 'Programado')
+            activate Asignacion
+            Asignacion --> Repo : asignacionesVigentes : List<AsignacionDocente>
+            deactivate Asignacion
+            Repo --> Auditor : asignacionesVigentes
+            deactivate Repo
+            Auditor --> Fachada : asignacionesVigentes
+            deactivate Auditor
+
+            alt CA-02: Mantiene asignaciones vigentes (EnEjecucion o Programado)
+                Fachada -> Auditor : registrarEventoAuditoria(\nELIMINACION_DOCENTE_BLOQUEADA_ASIGNACIONES,\nresultado="Bloqueado")
+                activate Auditor
+                Auditor --> Fachada : evento registrado
+                deactivate Auditor
+                Fachada --> Vista : 409 { exito: false, codigo: DOCENTE_CON_ASIGNACIONES_VIGENTES,\nasignacionesVigentes, mensaje }
+                Vista -> Vista : mostrarResultado(mensaje, asignacionesVigentes)
+                Vista --> Actor : rechaza la baja e informa exactamente qué cursos\ny estados la impiden (docente sigue Activo)
+            else Sin asignaciones vigentes (puede tener asignaciones Finalizado)
+                Fachada -> Auditor : cambiarEstado(identificacion, "Inactivo",\n{ responsable, valorAnterior: docente.aDTO() })
+                activate Auditor
+                Auditor -> Repo : cambiarEstado(identificacion, "Inactivo")
+                activate Repo
+                Repo -> Repo : BEGIN -> UPDATE docentes SET estado='Inactivo'\n(conserva datos e historial en asignaciones_docente)
+
+                alt CA-04: Error de almacenamiento en base de datos (RNF-10)
+                    Repo -> Repo : ROLLBACK (conserva estado Activo)
+                    Repo --x Auditor : Error de persistencia
+                    deactivate Repo
+                    Auditor -> Auditor : registrarEventoAuditoria(ERROR_ELIMINAR_DOCENTE)
+                    Auditor --x Fachada : Error
+                    deactivate Auditor
+                    Fachada --> Vista : 500 { exito: false, codigo: ERROR_ELIMINACION_DOCENTE }
+                    Vista -> Vista : mostrarResultado(mensajeError)
+                    Vista --> Actor : informa error de almacenamiento y que\nel docente conserva su estado Activo (RNF-10)
+                else CA-01: Baja lógica aplicada con éxito
+                    Repo -> Repo : COMMIT
+                    Repo --> Auditor : docenteInactivado : Docente (estado="Inactivo")
+                    Auditor -> Auditor : registrarEventoAuditoria(\nELIMINAR_DOCENTE_LOGICO,\nvalorAnterior, valorNuevo)
+                    Auditor --> Fachada : docenteInactivado
+                    Fachada --> Vista : 200 { exito: true, codigo: DOCENTE_ELIMINADO,\ndocente: docenteInactivado.aDTO() }
+                    Vista -> Vista : cerrarModalEliminarDocente()\nmostrarResultado(exito) y dispara "sic:docente-eliminado"
+                    Vista --> Actor : confirma baja lógica (estado Inactivo),\nconservando datos e historial y excluyendo nuevas asignaciones
+                end
+            end
+        end
+    end
+    deactivate Fachada
+end
+
+deactivate Vista
+@enduml

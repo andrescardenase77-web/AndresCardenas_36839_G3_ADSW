@@ -1,0 +1,165 @@
+/**
+ * Rutas REST del módulo de Gestión de Docentes (`/api/docentes` — CU-03 / Sprint 2).
+ * Se comunica exclusivamente con `GestionDocentesFachada` (Patrón Fachada) y valida
+ * que la solicitud provenga de una sesión activa autorizada para el perfil Jefa Académica (FMT-01).
+ *
+ * Endpoints implementados en Turno 4 (Andrés Cárdenas):
+ *  - POST   /api/docentes                  -> RF-06 Registrar docente (SCRUM-12)
+ *  - DELETE /api/docentes/:identificacion  -> RF-33 Eliminar docente (baja lógica) (SCRUM-15)
+ *
+ * Espacio reservado:
+ *  - GET    /api/docentes                  -> Turno 5 (Camila Bohórquez — RF-07 / SCRUM-13)
+ *  - GET    /api/docentes/:identificacion  -> Turno 5 (Camila Bohórquez — RF-07 / SCRUM-13)
+ *  - PUT    /api/docentes/:identificacion  -> Turno 6 (Steven Benalcázar — RF-32 / SCRUM-14)
+ */
+const express = require('express');
+const GestionDocentesFachada = require('../fachada/GestionDocentesFachada');
+const AutenticacionFachada = require('../../autenticacion/fachada/AutenticacionFachada');
+
+/**
+ * Extrae el identificador de sesión desde encabezados HTTP estándar del SIC (`x-sesion-id` o `Bearer`).
+ * @param {import('express').Request} req
+ * @returns {string}
+ */
+function extraerIdSesion(req) {
+  const authHeader = req.get('authorization') || '';
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  return (req.get('x-sesion-id') || bearerToken || '').trim();
+}
+
+/**
+ * Verifica si una sesión tiene autorización para operar sobre el módulo de docentes (FMT-01).
+ * @param {Object} sesion
+ * @returns {boolean}
+ */
+function tienePermisoDocentes(sesion) {
+  if (!sesion) {
+    return false;
+  }
+  if (sesion.perfil === 'Jefa Académica') {
+    return true;
+  }
+  return Array.isArray(sesion.permisos) && sesion.permisos.some((p) => p.modulo === 'docentes');
+}
+
+/**
+ * Fábrica de router que permite inyectar fachada y validador de sesión en pruebas (RNF-18).
+ * @param {GestionDocentesFachada} [fachadaInstancia]
+ * @param {Object} [opciones]
+ * @param {AutenticacionFachada} [opciones.authFachada]
+ * @param {(idSesion: string) => Promise<Object>} [opciones.obtenerSesion]
+ * @returns {import('express').Router}
+ */
+function crearDocentesRouter(
+  fachadaInstancia = new GestionDocentesFachada(),
+  opciones = {}
+) {
+  const router = express.Router();
+  const authFachada = opciones.authFachada || new AutenticacionFachada();
+  const resolverSesion =
+    typeof opciones.obtenerSesion === 'function'
+      ? opciones.obtenerSesion
+      : (idSesion) => authFachada.obtenerSesion(idSesion);
+
+  /**
+   * Middleware de control de acceso FMT-01 para el módulo de docentes.
+   * Exige sesión activa no restringida perteneciente al perfil Jefa Académica.
+   */
+  async function verificarAccesoDocentes(req, res, next) {
+    try {
+      const idSesion = extraerIdSesion(req);
+      if (!idSesion) {
+        return res.status(401).json({
+          exito: false,
+          codigo: 'SESION_REQUERIDA',
+          mensaje: 'Debe iniciar sesión con el perfil Jefa Académica para gestionar docentes.',
+        });
+      }
+
+      const resultadoSesion = await resolverSesion(idSesion);
+      if (!resultadoSesion || !resultadoSesion.exito || !resultadoSesion.sesion) {
+        return res.status(401).json({
+          exito: false,
+          codigo: 'SESION_INVALIDA',
+          mensaje: 'Su sesión no es válida o ha expirado. Inicie sesión nuevamente.',
+        });
+      }
+
+      const { sesion } = resultadoSesion;
+      if (sesion.restringidaCambioPassword) {
+        return res.status(403).json({
+          exito: false,
+          codigo: 'CAMBIO_PASSWORD_OBLIGATORIO',
+          mensaje:
+            'Debe cambiar su contraseña temporal antes de acceder al módulo de Gestión de Docentes.',
+        });
+      }
+
+      if (!tienePermisoDocentes(sesion)) {
+        return res.status(403).json({
+          exito: false,
+          codigo: 'PERFIL_NO_AUTORIZADO',
+          mensaje: 'Solo el perfil Jefa Académica está autorizado para gestionar docentes.',
+        });
+      }
+
+      req.sesionActiva = sesion;
+      req.responsable = sesion.usuarioCorreo || 'sistema';
+      return next();
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  router.use(verificarAccesoDocentes);
+
+  // ============================================================================
+  // ESPACIO RESERVADO — TURNO 5 (Camila Bohórquez — RF-07 / SCRUM-13)
+  // ============================================================================
+  // GET /api/docentes -> fachadaInstancia.consultarDocentes(req.query)
+  // GET /api/docentes/:identificacion -> fachadaInstancia.obtenerDetalleDocente(req.params.identificacion)
+
+  /**
+   * POST /api/docentes — RF-06 Registrar docente (Turno 4: Andrés Cárdenas — SCRUM-12)
+   * Comunica exclusivamente con `GestionDocentesFachada.registrarDocente(datos, responsable)`.
+   */
+  router.post('/', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.registrarDocente(req.body || {}, req.responsable);
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 201).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  // ============================================================================
+  // ESPACIO RESERVADO — TURNO 6 (Steven Benalcázar — RF-32 / SCRUM-14)
+  // ============================================================================
+  // PUT /api/docentes/:identificacion -> fachadaInstancia.actualizarDocente(req.params.identificacion, req.body, req.responsable)
+
+  /**
+   * DELETE /api/docentes/:identificacion — RF-33 Eliminar docente (baja lógica)
+   * (Turno 4: Andrés Cárdenas — SCRUM-15)
+   * Comunica exclusivamente con `GestionDocentesFachada.eliminarDocente(identificacion, responsable)`.
+   */
+  router.delete('/:identificacion', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.eliminarDocente(
+        req.params.identificacion,
+        req.responsable
+      );
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  return router;
+}
+
+module.exports = crearDocentesRouter();
+module.exports.crearDocentesRouter = crearDocentesRouter;

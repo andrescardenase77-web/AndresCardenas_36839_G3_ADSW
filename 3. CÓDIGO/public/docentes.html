@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gestión de Docentes | SIC - CEPEIGE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="barra-institucional">
+      <div class="barra-contenido">
+        <div class="marca-cepeige">
+          <div class="marca-insignia" aria-hidden="true">SIC</div>
+          <div class="marca-textos">
+            <span class="marca-titulo">CEPEIGE — Gestión de Docentes</span>
+            <span class="marca-subtitulo">Sistema de Inscripción a Cursos (CU-03)</span>
+          </div>
+        </div>
+
+        <div class="barra-acciones">
+          <div class="usuario-resumen">
+            <span id="docentes-usuario-correo" class="usuario-correo">Cargando...</span>
+            <span id="docentes-usuario-perfil" class="insignia-perfil">Jefa Académica</span>
+          </div>
+          <a href="/panel.html" id="btn-volver-panel" class="btn btn-barra">
+            Volver al panel
+          </a>
+          <button type="button" id="btn-cerrar-sesion" class="btn btn-primario">
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="contenedor-principal">
+      <div id="alerta-docentes" class="alerta" role="alert" aria-live="polite"></div>
+
+      <section class="encabezado-panel" aria-labelledby="titulo-gestion-docentes">
+        <div>
+          <h1 id="titulo-gestion-docentes">Gestión de Docentes</h1>
+          <p id="subtitulo-gestion-docentes">
+            Registre docentes del CEPEIGE, consulte su información institucional y gestione bajas lógicas preservando el historial académico.
+          </p>
+        </div>
+        <a href="/panel.html" class="btn btn-secundario">Panel principal</a>
+      </section>
+
+      <!-- ====================================================================== -->
+      <!-- SECCIÓN 1: REGISTRO DE DOCENTE (RF-06 / SCRUM-12 / SCRUM-39 — Turno 4) -->
+      <!-- ====================================================================== -->
+      <section
+        id="seccion-registro-docente"
+        class="tarjeta seccion-modulo"
+        aria-labelledby="titulo-registro-docente"
+      >
+        <div class="tarjeta-encabezado tarjeta-encabezado-compacto">
+          <div>
+            <h2 id="titulo-registro-docente">Registrar nuevo docente</h2>
+            <p>
+              Los campos marcados con <strong>*</strong> son obligatorios (FMT-03 y FMT-05). El docente se crea en estado <strong>Activo</strong>.
+            </p>
+          </div>
+          <span class="insignia-perfil">RF-06</span>
+        </div>
+
+        <div class="tarjeta-cuerpo">
+          <div id="alerta-registro-docente" class="alerta" role="alert" aria-live="polite"></div>
+
+          <form id="form-registrar-docente" novalidate>
+            <div class="rejilla-formulario-docente">
+              <div class="grupo-campo">
+                <label for="docente-tipo-identificacion" class="etiqueta-campo">
+                  Tipo de identificación<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <select
+                  id="docente-tipo-identificacion"
+                  name="tipoIdentificacion"
+                  class="campo-texto"
+                  required
+                >
+                  <option value="Cedula">Cédula de ciudadanía (Ecuador)</option>
+                  <option value="Pasaporte">Pasaporte</option>
+                </select>
+                <span id="error-tipoIdentificacion" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="docente-numero-identificacion" class="etiqueta-campo">
+                  Número de identificación<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="docente-numero-identificacion"
+                  name="numeroIdentificacion"
+                  class="campo-texto"
+                  maxlength="10"
+                  placeholder="Ej.: 1710034065"
+                  autocomplete="off"
+                  required
+                />
+                <span id="ayuda-numero-identificacion" class="texto-ayuda">
+                  Ingrese 10 dígitos numéricos (validación oficial de dígito verificador).
+                </span>
+                <span id="error-numeroIdentificacion" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="docente-nombres" class="etiqueta-campo">
+                  Nombres<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="docente-nombres"
+                  name="nombres"
+                  class="campo-texto"
+                  maxlength="100"
+                  placeholder="Ej.: María Fernanda"
+                  autocomplete="given-name"
+                  required
+                />
+                <span id="error-nombres" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="docente-apellidos" class="etiqueta-campo">
+                  Apellidos<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="docente-apellidos"
+                  name="apellidos"
+                  class="campo-texto"
+                  maxlength="100"
+                  placeholder="Ej.: Paredes Villalba"
+                  autocomplete="family-name"
+                  required
+                />
+                <span id="error-apellidos" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="docente-correo" class="etiqueta-campo">
+                  Correo electrónico<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="email"
+                  id="docente-correo"
+                  name="correo"
+                  class="campo-texto"
+                  maxlength="150"
+                  placeholder="docente@cepeige.org"
+                  autocomplete="email"
+                  required
+                />
+                <span class="texto-ayuda">
+                  Formato usuario@dominio (FMT-03). Se almacena normalizado en minúsculas.
+                </span>
+                <span id="error-correo" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="docente-telefono" class="etiqueta-campo">
+                  Teléfono <span class="texto-ayuda">(opcional)</span>
+                </label>
+                <input
+                  type="tel"
+                  id="docente-telefono"
+                  name="telefono"
+                  class="campo-texto"
+                  maxlength="16"
+                  placeholder="Ej.: +593991234567"
+                  autocomplete="tel"
+                />
+                <span class="texto-ayuda">
+                  De 7 a 15 dígitos; puede incluir el prefijo internacional +.
+                </span>
+                <span id="error-telefono" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo campo-ancho-completo">
+                <label for="docente-area-conocimiento" class="etiqueta-campo">
+                  Área de conocimiento<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="docente-area-conocimiento"
+                  name="areaConocimiento"
+                  class="campo-texto"
+                  maxlength="120"
+                  placeholder="Ej.: Sistemas de Información Geográfica (SIG)"
+                  required
+                />
+                <span id="error-areaConocimiento" class="error-campo" role="alert"></span>
+              </div>
+            </div>
+
+            <div class="acciones-formulario">
+              <button type="button" id="btn-limpiar-formulario" class="btn btn-secundario">
+                Limpiar formulario
+              </button>
+              <button type="submit" id="btn-registrar-docente" class="btn btn-primario">
+                Registrar docente
+              </button>
+            </div>
+          </form>
+
+          <!-- Resumen del último docente registrado en la sesión actual (acceso rápido a RF-33) -->
+          <div id="resumen-ultimo-docente" class="tarjeta-resumen-reciente oculto" aria-live="polite">
+            <div class="resumen-reciente-datos">
+              <span class="resumen-reciente-titulo" id="resumen-ultimo-nombre"></span>
+              <span class="resumen-reciente-meta" id="resumen-ultimo-meta"></span>
+            </div>
+            <div class="barra-acciones">
+              <span id="resumen-ultimo-estado" class="insignia-estado insignia-activo">Activo</span>
+              <button
+                type="button"
+                id="btn-eliminar-ultimo-docente"
+                class="btn btn-peligro-secundario"
+              >
+                Dar de baja lógica
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================== -->
+      <!-- SECCIÓN 2: CONTENEDORES RESERVADOS PARA TURNO 5 — CAMILA BOHÓRQUEZ     -->
+      <!-- Historia SCRUM-13 (RF-07: Consultar docentes y detalle)                -->
+      <!-- ====================================================================== -->
+      <section
+        id="seccion-consulta-docentes"
+        class="tarjeta seccion-modulo"
+        data-turno="5"
+        data-rf="RF-07"
+        aria-labelledby="titulo-consulta-docentes"
+      >
+        <div class="tarjeta-encabezado tarjeta-encabezado-compacto">
+          <div>
+            <h2 id="titulo-consulta-docentes">Listado y consulta de docentes</h2>
+            <p>
+              Filtre por identificación, nombres o estado, visualice el detalle y ejecute acciones de edición o baja lógica.
+            </p>
+          </div>
+          <span class="insignia-perfil">RF-07</span>
+        </div>
+
+        <div class="tarjeta-cuerpo">
+          <div id="contenedor-filtros-docentes" class="contenedor-reservado" data-slot="filtros-docentes">
+            <strong>Contenedor reservado — Filtros de búsqueda (Turno 5 / RF-07):</strong>
+            Espacio preparado para capturar criterios de identificación, nombres y estado (`GET /api/docentes`).
+          </div>
+
+          <div id="contenedor-tabla-docentes" class="contenedor-reservado" data-slot="tabla-docentes">
+            <strong>Contenedor reservado — Tabla de docentes (Turno 5 / RF-07):</strong>
+            Espacio preparado para mostrar el listado de docentes y conectar los botones de detalle, edición y eliminación lógica mediante <code>window.abrirModalEliminarDocente(docente)</code>.
+          </div>
+
+          <div
+            id="contenedor-detalle-docente"
+            class="contenedor-reservado oculto"
+            data-slot="detalle-docente"
+            aria-live="polite"
+          >
+            <strong>Contenedor reservado — Detalle de docente (Turno 5 / RF-07):</strong>
+            Espacio preparado para mostrar los datos completos e historial de asignaciones del docente seleccionado.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ====================================================================== -->
+    <!-- MODAL DE CONFIRMACIÓN DE ELIMINACIÓN LÓGICA (RF-33 / SCRUM-51 — Turno 4) -->
+    <!-- Expuesto globalmente mediante `window.abrirModalEliminarDocente(docente)` -->
+    <!-- ====================================================================== -->
+    <div
+      id="modal-eliminar-docente"
+      class="modal-fondo oculto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-modal-eliminar"
+      aria-hidden="true"
+    >
+      <div class="modal-dialogo">
+        <div class="modal-encabezado">
+          <h2 id="titulo-modal-eliminar">Confirmar eliminación lógica de docente</h2>
+          <button
+            type="button"
+            id="btn-cerrar-modal-eliminar"
+            class="btn-cerrar-modal"
+            aria-label="Cerrar diálogo de confirmación"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="modal-cuerpo">
+          <div id="alerta-modal-eliminar" class="alerta" role="alert" aria-live="polite"></div>
+
+          <p>
+            ¿Confirma que desea dar de baja lógicamente al siguiente docente? Esta acción cambiará su estado a <strong>Inactivo</strong>, lo excluirá de nuevas asignaciones y conservará íntegramente sus datos e historial de cursos.
+          </p>
+
+          <div class="modal-resumen-docente" aria-label="Datos del docente seleccionado">
+            <div>
+              <span class="modal-dato-etiqueta">Docente</span>
+              <span id="modal-eliminar-nombre" class="modal-dato-valor">—</span>
+            </div>
+            <div>
+              <span class="modal-dato-etiqueta">Identificación</span>
+              <span id="modal-eliminar-identificacion" class="modal-dato-valor">—</span>
+            </div>
+            <div>
+              <span class="modal-dato-etiqueta">Correo electrónico</span>
+              <span id="modal-eliminar-correo" class="modal-dato-valor">—</span>
+            </div>
+            <div>
+              <span class="modal-dato-etiqueta">Área de conocimiento</span>
+              <span id="modal-eliminar-area" class="modal-dato-valor">—</span>
+            </div>
+          </div>
+
+          <p class="texto-ayuda">
+            Regla institucional (RF-33): Si el docente mantiene asignaciones vigentes en cursos <strong>En ejecución</strong> o <strong>Programado</strong>, el sistema bloqueará la baja lógica y detallará los cursos correspondientes.
+          </p>
+        </div>
+
+        <div class="modal-pie">
+          <button type="button" id="btn-cancelar-eliminar-docente" class="btn btn-secundario">
+            Cancelar
+          </button>
+          <button type="button" id="btn-confirmar-eliminar-docente" class="btn btn-peligro">
+            Confirmar eliminación lógica
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- CONTENEDOR RESERVADO PARA MODAL DE EDICIÓN — TURNO 6 (STEVEN BENALCÁZAR) -->
+    <!-- Historia SCRUM-14 (RF-32: Actualizar docente)                          -->
+    <!-- ====================================================================== -->
+    <div
+      id="modal-editar-docente"
+      class="modal-fondo oculto"
+      data-turno="6"
+      data-rf="RF-32"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-modal-editar"
+      aria-hidden="true"
+    >
+      <div class="modal-dialogo">
+        <div class="modal-encabezado">
+          <h2 id="titulo-modal-editar">Actualizar datos del docente</h2>
+          <button
+            type="button"
+            id="btn-cerrar-modal-editar"
+            class="btn-cerrar-modal"
+            aria-label="Cerrar modal de edición"
+          >
+            ✕
+          </button>
+        </div>
+        <div id="contenedor-form-editar-docente" class="modal-cuerpo" data-slot="form-editar-docente">
+          <div class="contenedor-reservado">
+            <strong>Contenedor reservado — Edición de docente (Turno 6 / RF-32):</strong>
+            Espacio preparado para el formulario de actualización (`PUT /api/docentes/:identificacion`).
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="pie-institucional">
+      © 2026 CEPEIGE — Sistema de Inscripción a Cursos (SIC)
+    </footer>
+
+    <script src="/js/docentes.js" defer></script>
+  </body>
+</html>
