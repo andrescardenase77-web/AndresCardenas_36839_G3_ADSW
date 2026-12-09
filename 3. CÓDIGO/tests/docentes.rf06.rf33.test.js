@@ -567,7 +567,7 @@ test('RNF-10 (PostgreSQL): RepositorioDocente ejecuta BEGIN/ROLLBACK al fallar g
   assert.equal(liberado, true);
 });
 
-test('Patrón Decorador + Contratos Turno 5/6: AuditoriaDocenteDecorador registra valorAnterior/valorNuevo en actualizar y stubs devuelven 501', async () => {
+test('Patrón Decorador + Contratos Turno 5/6: AuditoriaDocenteDecorador registra valorAnterior/valorNuevo en actualizar y operaciones CU-03 responden', async () => {
   const { fachada, repoDecorado, eventosAuditoria } = crearEntornoDocentes({
     docentesIniciales: [
       {
@@ -600,10 +600,10 @@ test('Patrón Decorador + Contratos Turno 5/6: AuditoriaDocenteDecorador registr
   assert.equal(eventoAct.valorAnterior.nombres, 'Diana');
   assert.equal(eventoAct.valorNuevo.nombres, 'Diana Carolina');
 
-  // Turno 5 (Camila — RF-07) ya implementado -> 200; Turno 6 (Steven — RF-32) sigue reservado -> 501
+  // Turno 5 (Camila — RF-07) y Turno 6 (Steven — RF-32) implementados y operativos
   assert.equal((await fachada.consultarDocentes({})).statusCode, 200);
   assert.equal((await fachada.obtenerDetalleDocente('1710034065')).statusCode, 200);
-  assert.equal((await fachada.actualizarDocente('1710034065', {}, 'academica@cepeige.org')).statusCode, 501);
+  assert.equal((await fachada.actualizarDocente('1710034065', {}, 'academica@cepeige.org')).statusCode, 400);
 });
 
 test('Integración HTTP Express: /docentes.html, POST /api/docentes (RF-06), DELETE /api/docentes/:id (RF-33) y control FMT-01', async () => {

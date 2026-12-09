@@ -12,6 +12,11 @@
  *    Dar de baja -> `window.abrirModalEliminarDocente(docente)`) y refresco automático tras RF-06 y RF-33.
  *  - SCRUM-45 / RF-07-3: Modal de detalle completo del docente (`GET /api/docentes/:identificacion`)
  *    con manejo seguro de errores de recuperación y opción de reintento (CA-04 / CA-05).
+ * Implementa en Turno 6 (Steven Benalcázar — SCRUM-14 / RF-32):
+ *  - SCRUM-47 / RF-32-1: Modal/formulario de edición (`window.abrirModalEditarDocente(docente)`) con
+ *    precarga de datos, campos inmutables en modo solo lectura (`readonly`/`disabled`), validación
+ *    FMT-03/FMT-05 conservando cambios válidos ante error (RNF-02), detección de "No existen cambios
+ *    para guardar." vía `PUT /api/docentes/:identificacion` y refresco automático de la tabla RF-07.
  */
 (() => {
   const CLAVE_SESION_STORAGE = 'sic_sesion';
@@ -165,6 +170,40 @@
       this.btnReintentarDetalle = document.getElementById('btn-reintentar-detalle');
       this.btnDetalleEditar = document.getElementById('btn-detalle-editar');
       this.btnDetalleEliminar = document.getElementById('btn-detalle-eliminar');
+
+      // Modal de edición de docente RF-32 (Turno 6 — Steven Benalcázar / SCRUM-47)
+      this.docenteEnEdicion = null;
+      this.opcionesModalEditar = {};
+      this.actualizandoEnCurso = false;
+
+      this.modalEditar = document.getElementById('modal-editar-docente');
+      this.formEditar = document.getElementById('form-editar-docente');
+      this.alertaModalEditar = document.getElementById('alerta-modal-editar');
+      this.btnCerrarModalEditar = document.getElementById('btn-cerrar-modal-editar');
+      this.btnCancelarEditar = document.getElementById('btn-cancelar-editar-docente');
+      this.btnGuardarEditar = document.getElementById('btn-guardar-editar-docente');
+
+      this.camposEditarInmutables = {
+        tipoIdentificacion: document.getElementById('editar-tipo-identificacion'),
+        numeroIdentificacion: document.getElementById('editar-numero-identificacion'),
+        estado: document.getElementById('editar-estado'),
+      };
+
+      this.camposEditar = {
+        nombres: document.getElementById('editar-nombres'),
+        apellidos: document.getElementById('editar-apellidos'),
+        correo: document.getElementById('editar-correo'),
+        telefono: document.getElementById('editar-telefono'),
+        areaConocimiento: document.getElementById('editar-area-conocimiento'),
+      };
+
+      this.erroresEditar = {
+        nombres: document.getElementById('error-editar-nombres'),
+        apellidos: document.getElementById('error-editar-apellidos'),
+        correo: document.getElementById('error-editar-correo'),
+        telefono: document.getElementById('error-editar-telefono'),
+        areaConocimiento: document.getElementById('error-editar-areaConocimiento'),
+      };
     }
 
     obtenerSesionLocal() {
@@ -1184,6 +1223,327 @@
       this.detalleEnCurso = false;
     }
 
+    // ==========================================================================
+    // RF-32 / SCRUM-14 / SCRUM-47 — Modal de edición de docente (Turno 6)
+    // ==========================================================================
+
+    marcarErrorEditar(nombreCampo, mensaje) {
+      const input = this.camposEditar[nombreCampo];
+      const span = this.erroresEditar[nombreCampo];
+      if (!input || !span) return;
+
+      if (mensaje) {
+        input.classList.add('campo-invalido');
+        input.setAttribute('aria-invalid', 'true');
+        span.textContent = mensaje;
+      } else {
+        input.classList.remove('campo-invalido');
+        input.removeAttribute('aria-invalid');
+        span.textContent = '';
+      }
+    }
+
+    limpiarErroresEdicion() {
+      Object.keys(this.camposEditar).forEach((clave) => this.marcarErrorEditar(clave, ''));
+    }
+
+    establecerCargaEdicion(cargando) {
+      this.actualizandoEnCurso = cargando;
+      if (this.btnGuardarEditar) {
+        this.btnGuardarEditar.disabled = cargando;
+        this.btnGuardarEditar.textContent = cargando ? 'Guardando cambios...' : 'Guardar cambios';
+      }
+      if (this.btnCancelarEditar) {
+        this.btnCancelarEditar.disabled = cargando;
+      }
+      if (this.btnCerrarModalEditar) {
+        this.btnCerrarModalEditar.disabled = cargando;
+      }
+    }
+
+    /**
+     * Abre el modal de actualización de datos del docente (`RF-32 / SCRUM-47`).
+     * Expuesto globalmente como `window.abrirModalEditarDocente(docente, opciones)`.
+     * Precarga los datos actuales y bloquea visualmente tipo de identificación,
+     * número de identificación y estado en modo solo lectura (`readonly` / `disabled`).
+     *
+     * @param {Object} docente
+     * @param {Object} [opciones]
+     * @param {(docenteActualizado: Object) => void} [opciones.onActualizado]
+     */
+    abrirModalEditarDocente(docente, opciones = {}) {
+      if (!docente || !docente.numeroIdentificacion || !this.modalEditar) {
+        this.mostrarResultado(
+          this.alertaGeneral,
+          'error',
+          'No se pudo identificar al docente seleccionado para edición.',
+          'Selección inválida'
+        );
+        return;
+      }
+
+      this.docenteEnEdicion = { ...docente };
+      this.opcionesModalEditar = opciones && typeof opciones === 'object' ? opciones : {};
+      this.limpiarErroresEdicion();
+      this.limpiarAlerta(this.alertaModalEditar);
+
+      const tipoLabel =
+        docente.tipoIdentificacion === 'Cedula'
+          ? 'Cédula de ciudadanía'
+          : docente.tipoIdentificacion || 'No especificado';
+
+      // Campos inmutables en modo solo lectura (`readonly` / `disabled`)
+      if (this.camposEditarInmutables.tipoIdentificacion) {
+        this.camposEditarInmutables.tipoIdentificacion.value = tipoLabel;
+      }
+      if (this.camposEditarInmutables.numeroIdentificacion) {
+        this.camposEditarInmutables.numeroIdentificacion.value = docente.numeroIdentificacion || '';
+      }
+      if (this.camposEditarInmutables.estado) {
+        this.camposEditarInmutables.estado.value = docente.estado || 'Activo';
+      }
+
+      // Campos editables precargados con los valores actuales del docente
+      this.camposEditar.nombres.value = docente.nombres || '';
+      this.camposEditar.apellidos.value = docente.apellidos || '';
+      this.camposEditar.correo.value = docente.correo || '';
+      this.camposEditar.telefono.value = docente.telefono || '';
+      this.camposEditar.areaConocimiento.value = docente.areaConocimiento || '';
+
+      this.modalEditar.classList.remove('oculto');
+      this.modalEditar.setAttribute('aria-hidden', 'false');
+      this.camposEditar.nombres.focus();
+    }
+
+    cerrarModalEditarDocente() {
+      if (!this.modalEditar) return;
+      this.modalEditar.classList.add('oculto');
+      this.modalEditar.setAttribute('aria-hidden', 'true');
+      this.limpiarAlerta(this.alertaModalEditar);
+      this.limpiarErroresEdicion();
+      this.docenteEnEdicion = null;
+      this.opcionesModalEditar = {};
+      this.actualizandoEnCurso = false;
+    }
+
+    /**
+     * Captura y valida localmente los campos editables (`FMT-03` y `FMT-05`).
+     * Conserva todos los cambios válidos ingresados en pantalla ante cualquier error (`RNF-02`).
+     * @returns {Object|null}
+     */
+    capturarDatosEdicion() {
+      this.limpiarErroresEdicion();
+      this.limpiarAlerta(this.alertaModalEditar);
+
+      const nombres = this.camposEditar.nombres.value.trim().replace(/\s+/g, ' ');
+      const apellidos = this.camposEditar.apellidos.value.trim().replace(/\s+/g, ' ');
+      const correo = this.camposEditar.correo.value.trim().toLowerCase();
+      const telefono = this.camposEditar.telefono.value.trim();
+      const areaConocimiento = this.camposEditar.areaConocimiento.value.trim().replace(/\s+/g, ' ');
+
+      let hayError = false;
+      let primerCampoInvalido = null;
+
+      const registrarError = (clave, mensaje) => {
+        this.marcarErrorEditar(clave, mensaje);
+        hayError = true;
+        if (!primerCampoInvalido) {
+          primerCampoInvalido = this.camposEditar[clave];
+        }
+      };
+
+      if (!nombres) {
+        registrarError('nombres', 'Los nombres del docente son obligatorios.');
+      } else if (nombres.length < 2 || nombres.length > 100 || !REGEX_NOMBRE.test(nombres)) {
+        registrarError(
+          'nombres',
+          'Ingrese nombres válidos (entre 2 y 100 caracteres, solo letras y espacios).'
+        );
+      }
+
+      if (!apellidos) {
+        registrarError('apellidos', 'Los apellidos del docente son obligatorios.');
+      } else if (apellidos.length < 2 || apellidos.length > 100 || !REGEX_NOMBRE.test(apellidos)) {
+        registrarError(
+          'apellidos',
+          'Ingrese apellidos válidos (entre 2 y 100 caracteres, solo letras y espacios).'
+        );
+      }
+
+      if (!correo) {
+        registrarError('correo', 'El correo electrónico es obligatorio.');
+      } else if (correo.length > 150 || !REGEX_CORREO.test(correo)) {
+        registrarError(
+          'correo',
+          'El correo electrónico no cumple el formato requerido (usuario@dominio).'
+        );
+      }
+
+      if (telefono && (telefono.length > 20 || !REGEX_TELEFONO.test(telefono))) {
+        registrarError(
+          'telefono',
+          'El teléfono debe tener entre 7 y 15 dígitos y puede iniciar con el prefijo +.'
+        );
+      }
+
+      if (!areaConocimiento) {
+        registrarError('areaConocimiento', 'El área de conocimiento es obligatoria.');
+      } else if (
+        areaConocimiento.length < 2 ||
+        areaConocimiento.length > 120 ||
+        !REGEX_AREA.test(areaConocimiento)
+      ) {
+        registrarError(
+          'areaConocimiento',
+          'El área de conocimiento debe contener entre 2 y 120 caracteres válidos.'
+        );
+      }
+
+      if (hayError) {
+        this.mostrarResultado(
+          this.alertaModalEditar,
+          'error',
+          'Revise los campos resaltados. Se conservaron todos los demás cambios válidos.',
+          'Validación requerida'
+        );
+        if (primerCampoInvalido) {
+          primerCampoInvalido.focus();
+        }
+        return null;
+      }
+
+      // Envía únicamente los 5 campos permitidos (identificación y estado permanecen protegidos)
+      return {
+        nombres,
+        apellidos,
+        correo,
+        telefono: telefono || null,
+        areaConocimiento,
+      };
+    }
+
+    /**
+     * Envía la actualización vía `PUT /api/docentes/:identificacion` (RF-32 / SCRUM-47..49).
+     * Conserva los datos en el formulario ante errores (`RNF-02`), maneja el caso alternativo
+     * "No existen cambios para guardar." y refresca la tabla de RF-07 tras guardar con éxito.
+     */
+    async enviarActualizacionDocente() {
+      if (!this.docenteEnEdicion || !this.docenteEnEdicion.numeroIdentificacion) {
+        return;
+      }
+
+      const datosEditables = this.capturarDatosEdicion();
+      if (!datosEditables) {
+        return;
+      }
+
+      const identificacion = this.docenteEnEdicion.numeroIdentificacion;
+      this.establecerCargaEdicion(true);
+
+      try {
+        const respuesta = await fetch(
+          `/api/docentes/${encodeURIComponent(identificacion)}`,
+          {
+            method: 'PUT',
+            headers: this.obtenerEncabezadosAuth(),
+            body: JSON.stringify(datosEditables),
+          }
+        );
+
+        const cuerpo = await respuesta.json().catch(() => ({}));
+
+        if (respuesta.status === 401) {
+          this.cerrarModalEditarDocente();
+          this.mostrarResultado(
+            this.alertaGeneral,
+            'error',
+            cuerpo.mensaje || 'Su sesión ha expirado. Inicie sesión nuevamente.',
+            'Sesión no válida'
+          );
+          window.setTimeout(() => this.redirigirALogin(), 1200);
+          return;
+        }
+
+        if (!respuesta.ok || !cuerpo.exito) {
+          if (cuerpo.erroresCampos && typeof cuerpo.erroresCampos === 'object') {
+            Object.entries(cuerpo.erroresCampos).forEach(([campo, mensaje]) => {
+              this.marcarErrorEditar(campo, mensaje);
+            });
+          }
+
+          const tituloError =
+            respuesta.status === 409
+              ? 'Correo electrónico duplicado'
+              : cuerpo.codigo === 'MODIFICACION_CAMPOS_INMUTABLES'
+                ? 'Modificación no permitida'
+                : respuesta.status >= 500
+                  ? 'Error de almacenamiento'
+                  : 'No fue posible actualizar al docente';
+
+          // RNF-02: NO se limpian los campos; se conservan todos los cambios válidos
+          this.mostrarResultado(
+            this.alertaModalEditar,
+            'error',
+            cuerpo.mensaje || 'Verifique los datos ingresados e intente nuevamente.',
+            tituloError
+          );
+          return;
+        }
+
+        // Caso alternativo SCRUM-49 / CA-04: No existen cambios para guardar
+        if (cuerpo.sinCambios || cuerpo.codigo === 'SIN_CAMBIOS_DOCENTE') {
+          this.mostrarResultado(
+            this.alertaModalEditar,
+            'info',
+            cuerpo.mensaje || 'No existen cambios para guardar.',
+            'Sin cambios detectados'
+          );
+          return;
+        }
+
+        const docenteActualizado = cuerpo.docente || {
+          ...this.docenteEnEdicion,
+          ...datosEditables,
+        };
+        const callback = this.opcionesModalEditar.onActualizado;
+
+        if (
+          this.ultimoDocenteRegistrado &&
+          this.ultimoDocenteRegistrado.numeroIdentificacion ===
+            docenteActualizado.numeroIdentificacion
+        ) {
+          this.actualizarResumenUltimoDocente(docenteActualizado);
+        }
+
+        this.cerrarModalEditarDocente();
+        this.mostrarResultado(
+          this.alertaGeneral,
+          'exito',
+          cuerpo.mensaje || 'Información del docente actualizada correctamente.',
+          'Docente actualizado'
+        );
+
+        if (typeof callback === 'function') {
+          callback(docenteActualizado);
+        }
+
+        window.dispatchEvent(
+          new CustomEvent('sic:docente-actualizado', {
+            detail: { docente: docenteActualizado },
+          })
+        );
+      } catch {
+        this.mostrarResultado(
+          this.alertaModalEditar,
+          'error',
+          'No se pudo establecer comunicación con el servidor. Sus cambios se conservan en pantalla; intente nuevamente.',
+          'Error de conexión'
+        );
+      } finally {
+        this.establecerCargaEdicion(false);
+      }
+    }
+
     vincularEventos() {
       this.campos.tipoIdentificacion.addEventListener('change', () => {
         this.actualizarAyudaIdentificacion();
@@ -1247,6 +1607,14 @@
           return;
         }
         if (
+          this.modalEditar &&
+          !this.modalEditar.classList.contains('oculto') &&
+          !this.actualizandoEnCurso
+        ) {
+          this.cerrarModalEditarDocente();
+          return;
+        }
+        if (
           this.modalDetalle &&
           !this.modalDetalle.classList.contains('oculto') &&
           !this.detalleEnCurso
@@ -1254,6 +1622,48 @@
           this.cerrarModalDetalleDocente();
         }
       });
+
+      // Eventos del modal de edición de docente (RF-32 / SCRUM-47 — Turno 6)
+      if (this.formEditar) {
+        this.formEditar.addEventListener('submit', async (evento) => {
+          evento.preventDefault();
+          await this.enviarActualizacionDocente();
+        });
+      }
+
+      Object.keys(this.camposEditar).forEach((clave) => {
+        const input = this.camposEditar[clave];
+        if (!input) return;
+        input.addEventListener('input', () => {
+          if (input.classList.contains('campo-invalido')) {
+            this.marcarErrorEditar(clave, '');
+          }
+        });
+      });
+
+      if (this.btnCerrarModalEditar) {
+        this.btnCerrarModalEditar.addEventListener('click', () => {
+          if (!this.actualizandoEnCurso) {
+            this.cerrarModalEditarDocente();
+          }
+        });
+      }
+
+      if (this.btnCancelarEditar) {
+        this.btnCancelarEditar.addEventListener('click', () => {
+          if (!this.actualizandoEnCurso) {
+            this.cerrarModalEditarDocente();
+          }
+        });
+      }
+
+      if (this.modalEditar) {
+        this.modalEditar.addEventListener('click', (evento) => {
+          if (evento.target === this.modalEditar && !this.actualizandoEnCurso) {
+            this.cerrarModalEditarDocente();
+          }
+        });
+      }
 
       // Eventos de consulta, filtros y detalle (RF-07 — Turno 5)
       if (this.formFiltros) {
@@ -1445,6 +1855,9 @@
   const pantalla = new PantallaGestionDocentes();
 
   // Exposición global/modular para integración entre Turnos 4, 5 y 6 (CU-03)
+  window.abrirModalEditarDocente = (docente, opciones) =>
+    pantalla.abrirModalEditarDocente(docente, opciones);
+  window.cerrarModalEditarDocente = () => pantalla.cerrarModalEditarDocente();
   window.abrirModalEliminarDocente = (docente, opciones) =>
     pantalla.abrirModalEliminarDocente(docente, opciones);
   window.cerrarModalEliminarDocente = () => pantalla.cerrarModalEliminarDocente();
@@ -1452,6 +1865,9 @@
   window.recargarListadoDocentes = () => pantalla.consultarDocentes();
   window.SICDocentes = {
     pantalla,
+    abrirModalEditarDocente: (docente, opciones) =>
+      pantalla.abrirModalEditarDocente(docente, opciones),
+    cerrarModalEditarDocente: () => pantalla.cerrarModalEditarDocente(),
     abrirModalEliminarDocente: (docente, opciones) =>
       pantalla.abrirModalEliminarDocente(docente, opciones),
     cerrarModalEliminarDocente: () => pantalla.cerrarModalEliminarDocente(),

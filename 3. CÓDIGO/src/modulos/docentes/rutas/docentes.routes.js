@@ -7,10 +7,8 @@
  *  - POST   /api/docentes                  -> RF-06 Registrar docente (Turno 4: Andrés Cárdenas — SCRUM-12)
  *  - GET    /api/docentes                  -> RF-07 Consultar docentes (Turno 5: Camila Bohórquez — SCRUM-13)
  *  - GET    /api/docentes/:identificacion  -> RF-07 Detalle de docente (Turno 5: Camila Bohórquez — SCRUM-13)
+ *  - PUT    /api/docentes/:identificacion  -> RF-32 Actualizar docente (Turno 6: Steven Benalcázar — SCRUM-14)
  *  - DELETE /api/docentes/:identificacion  -> RF-33 Eliminar docente (baja lógica) (Turno 4: Andrés Cárdenas — SCRUM-15)
- *
- * Espacio reservado:
- *  - PUT    /api/docentes/:identificacion  -> Turno 6 (Steven Benalcázar — RF-32 / SCRUM-14)
  */
 const express = require('express');
 const GestionDocentesFachada = require('../fachada/GestionDocentesFachada');
@@ -161,10 +159,24 @@ function crearDocentesRouter(
     }
   });
 
-  // ============================================================================
-  // ESPACIO RESERVADO — TURNO 6 (Steven Benalcázar — RF-32 / SCRUM-14)
-  // ============================================================================
-  // PUT /api/docentes/:identificacion -> fachadaInstancia.actualizarDocente(req.params.identificacion, req.body, req.responsable)
+  /**
+   * PUT /api/docentes/:identificacion — RF-32 Actualizar información del docente
+   * (Turno 6: Steven Benalcázar — SCRUM-14 / SCRUM-48 / SCRUM-49)
+   * Comunica exclusivamente con `GestionDocentesFachada.actualizarDocente(identificacion, datosNuevos, responsable)`.
+   */
+  router.put('/:identificacion', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.actualizarDocente(
+        req.params.identificacion,
+        req.body || {},
+        req.responsable
+      );
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   /**
    * DELETE /api/docentes/:identificacion — RF-33 Eliminar docente (baja lógica)

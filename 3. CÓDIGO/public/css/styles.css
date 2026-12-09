@@ -1298,3 +1298,42 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==============================================================================
+ * Edición de Docente — Modal RF-32 (Turno 6 / RNF-02 / RNF-20)
+ * ============================================================================== */
+.modal-dialogo-edicion {
+  max-width: 660px;
+}
+
+.bloque-campos-inmutables {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  background-color: var(--fondo-secundario);
+  border: 1px solid var(--borde-suave);
+  border-left: 4px solid var(--azul-inicio);
+  border-radius: var(--radio-sm);
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.bloque-campos-inmutables .grupo-campo {
+  margin-bottom: 0;
+}
+
+.campo-solo-lectura,
+.campo-texto:disabled,
+.campo-texto[readonly] {
+  background-color: #edf2f7;
+  color: var(--texto-secundario);
+  border-color: var(--borde-suave);
+  cursor: not-allowed;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .bloque-campos-inmutables {
+    grid-template-columns: 1fr;
+  }
+}

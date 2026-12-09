@@ -45,7 +45,7 @@
         <div>
           <h1 id="titulo-gestion-docentes">Gestión de Docentes</h1>
           <p id="subtitulo-gestion-docentes">
-            Registre docentes del CEPEIGE, consulte su información institucional y gestione bajas lógicas preservando el historial académico.
+            Registre docentes del CEPEIGE, consulte su información institucional, actualice sus datos vigentes y gestione bajas lógicas preservando el historial académico.
           </p>
         </div>
         <a href="/panel.html" class="btn btn-secundario">Panel principal</a>
@@ -553,8 +553,9 @@
     </div>
 
     <!-- ====================================================================== -->
-    <!-- CONTENEDOR RESERVADO PARA MODAL DE EDICIÓN — TURNO 6 (STEVEN BENALCÁZAR) -->
-    <!-- Historia SCRUM-14 (RF-32: Actualizar docente)                          -->
+    <!-- MODAL DE EDICIÓN DE DOCENTE — TURNO 6 (STEVEN BENALCÁZAR)              -->
+    <!-- Historia SCRUM-14 / SCRUM-47 (RF-32: Actualizar información docente)   -->
+    <!-- Expuesto globalmente mediante `window.abrirModalEditarDocente(docente)`-->
     <!-- ====================================================================== -->
     <div
       id="modal-editar-docente"
@@ -566,9 +567,9 @@
       aria-labelledby="titulo-modal-editar"
       aria-hidden="true"
     >
-      <div class="modal-dialogo">
+      <div class="modal-dialogo modal-dialogo-edicion">
         <div class="modal-encabezado">
-          <h2 id="titulo-modal-editar">Actualizar datos del docente</h2>
+          <h2 id="titulo-modal-editar">Actualizar información del docente</h2>
           <button
             type="button"
             id="btn-cerrar-modal-editar"
@@ -578,12 +579,161 @@
             ✕
           </button>
         </div>
-        <div id="contenedor-form-editar-docente" class="modal-cuerpo" data-slot="form-editar-docente">
-          <div class="contenedor-reservado">
-            <strong>Contenedor reservado — Edición de docente (Turno 6 / RF-32):</strong>
-            Espacio preparado para el formulario de actualización (`PUT /api/docentes/:identificacion`).
+
+        <form id="form-editar-docente" novalidate>
+          <div id="contenedor-form-editar-docente" class="modal-cuerpo" data-slot="form-editar-docente">
+            <div id="alerta-modal-editar" class="alerta" role="alert" aria-live="polite"></div>
+
+            <div class="seccion-detalle-grupo">
+              <h3 class="seccion-detalle-titulo">Datos protegidos (solo lectura)</h3>
+              <div class="bloque-campos-inmutables">
+                <div class="grupo-campo">
+                  <label for="editar-tipo-identificacion" class="etiqueta-campo">
+                    Tipo de identificación
+                  </label>
+                  <input
+                    type="text"
+                    id="editar-tipo-identificacion"
+                    class="campo-texto campo-solo-lectura"
+                    readonly
+                    disabled
+                    aria-readonly="true"
+                  />
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="editar-numero-identificacion" class="etiqueta-campo">
+                    Número de identificación
+                  </label>
+                  <input
+                    type="text"
+                    id="editar-numero-identificacion"
+                    class="campo-texto campo-solo-lectura"
+                    readonly
+                    disabled
+                    aria-readonly="true"
+                  />
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="editar-estado" class="etiqueta-campo">
+                    Estado actual
+                  </label>
+                  <input
+                    type="text"
+                    id="editar-estado"
+                    class="campo-texto campo-solo-lectura"
+                    readonly
+                    disabled
+                    aria-readonly="true"
+                  />
+                </div>
+              </div>
+              <span class="texto-ayuda">
+                La identificación, el estado y el historial de asignaciones son inmutables y no pueden alterarse desde esta operación (RF-32).
+              </span>
+            </div>
+
+            <div class="seccion-detalle-grupo">
+              <h3 class="seccion-detalle-titulo">Datos editables del docente</h3>
+              <div class="rejilla-formulario-docente">
+                <div class="grupo-campo">
+                  <label for="editar-nombres" class="etiqueta-campo">
+                    Nombres<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="editar-nombres"
+                    name="nombres"
+                    class="campo-texto"
+                    maxlength="100"
+                    autocomplete="given-name"
+                    required
+                  />
+                  <span id="error-editar-nombres" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="editar-apellidos" class="etiqueta-campo">
+                    Apellidos<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="editar-apellidos"
+                    name="apellidos"
+                    class="campo-texto"
+                    maxlength="100"
+                    autocomplete="family-name"
+                    required
+                  />
+                  <span id="error-editar-apellidos" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="editar-correo" class="etiqueta-campo">
+                    Correo electrónico<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    id="editar-correo"
+                    name="correo"
+                    class="campo-texto"
+                    maxlength="150"
+                    autocomplete="email"
+                    required
+                  />
+                  <span class="texto-ayuda">
+                    Formato usuario@dominio (FMT-03). Único entre docentes.
+                  </span>
+                  <span id="error-editar-correo" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="editar-telefono" class="etiqueta-campo">
+                    Teléfono <span class="texto-ayuda">(opcional)</span>
+                  </label>
+                  <input
+                    type="tel"
+                    id="editar-telefono"
+                    name="telefono"
+                    class="campo-texto"
+                    maxlength="16"
+                    placeholder="Ej.: +593991234567"
+                    autocomplete="tel"
+                  />
+                  <span class="texto-ayuda">
+                    De 7 a 15 dígitos; puede incluir el prefijo +.
+                  </span>
+                  <span id="error-editar-telefono" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo campo-ancho-completo">
+                  <label for="editar-area-conocimiento" class="etiqueta-campo">
+                    Área de conocimiento<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="editar-area-conocimiento"
+                    name="areaConocimiento"
+                    class="campo-texto"
+                    maxlength="120"
+                    required
+                  />
+                  <span id="error-editar-areaConocimiento" class="error-campo" role="alert"></span>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+
+          <div class="modal-pie">
+            <button type="button" id="btn-cancelar-editar-docente" class="btn btn-secundario">
+              Cancelar
+            </button>
+            <button type="submit" id="btn-guardar-editar-docente" class="btn btn-primario">
+              Guardar cambios
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 

@@ -1,0 +1,161 @@
+@startuml
+/'
+Archivo: seq_RF32_actualizar_docente.puml
+Versión: v1.0 | Fecha: 2026-12-09 | Autor: Steven Daniel Benalcázar Paspuel (Equipo G3: Cárdenas, Bohórquez, Benalcázar)
+Trazabilidad: SCRUM-14 (SCRUM-47..SCRUM-50) -> RF-32 Actualizar información del docente -> CU-03 -> Sprint 2 (Turno 6)
+Patrones aplicados:
+  - Fachada: GestionDocentesFachada (evolución de ControlDocente en CU03_GestionarDocentes.puml),
+    coordinando ValidadorDocente (FMT-03/FMT-05) y DetectorCambiosDocente (campos inmutables / sin cambios)
+  - Decorador: AuditoriaDocenteDecorador envuelve transparentemente RepositorioDocente (RNF-11)
+Criterios cubiertos: CA-01, CA-02, CA-03, CA-04 | Normas: FMT-01, FMT-03, FMT-05, RNF-02, RNF-09, RNF-10, RNF-11, RNF-18
+'/
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Jefa Académica" as Actor
+boundary "PantallaGestionDocentes\n<<boundary>>" as Vista
+control "GestionDocentesFachada\n<<facade / ControlDocente>>" as Fachada
+participant "DetectorCambiosDocente\n<<logic / RF-32>>" as Detector
+participant "ValidadorDocente\n<<logic / FMT-03, FMT-05>>" as Validador
+participant "AuditoriaDocenteDecorador\n<<decorator / RNF-11>>" as Auditor
+database "RepositorioDocente\n<<repository>>" as Repo
+entity "Docente\n<<entity>>" as Docente
+
+Actor -> Vista : selecciona "Editar" en un docente\n(desde tabla RF-07 o modal de detalle)
+activate Vista
+Vista -> Vista : abrirModalEditarDocente(docente)\nprecarga datos y bloquea tipoIdentificacion,\nnumeroIdentificacion y estado (readonly/disabled)
+Vista --> Actor : muestra modal de actualización con campos\ninmutables en solo lectura y 5 campos editables
+
+Actor -> Vista : modifica nombres, apellidos, correo,\nteléfono o área de conocimiento\ny pulsa "Guardar cambios"
+Vista -> Vista : capturarDatosEdicion()\nvalida FMT-03/FMT-05 en cliente (conserva cambios RNF-02)
+Vista -> Fachada : PUT /api/docentes/:identificacion (x-sesion-id)\nactualizarDocente(identificacion, datosNuevos, responsable)
+activate Fachada
+
+note over Fachada
+  La ruta `/api/docentes/:identificacion` verifica previamente
+  sesión activa no restringida y perfil autorizado `Jefa Académica` (FMT-01).
+end note
+
+Fachada -> Auditor : buscarPorIdentificacion(identificacion)
+activate Auditor
+Auditor -> Repo : buscarPorIdentificacion(identificacion)
+activate Repo
+Repo -> Docente : SELECT docentes WHERE LOWER(numero_identificacion) = LOWER($1)
+activate Docente
+Docente --> Repo : docenteActual : Docente | null
+deactivate Docente
+Repo --> Auditor : docenteActual
+deactivate Repo
+Auditor --> Fachada : docenteActual
+deactivate Auditor
+
+alt Docente no encontrado
+    Fachada -> Auditor : registrarEventoAuditoria(ACTUALIZACION_DOCENTE_NO_ENCONTRADO)
+    activate Auditor
+    Auditor --> Fachada : evento registrado
+    deactivate Auditor
+    Fachada --> Vista : 404 { exito: false, codigo: DOCENTE_NO_ENCONTRADO }
+    Vista -> Vista : mostrarResultado(mensajeError)
+    Vista --> Actor : informa que el docente no existe
+else Docente encontrado
+    Fachada -> Detector : validarCamposInmutables(datosNuevos, docenteActual)
+    activate Detector
+    Detector -> Detector : verifica que no se intente alterar\ntipoIdentificacion, numeroIdentificacion,\nestado ni asignaciones
+    Detector --> Fachada : resultadoInmutables
+    deactivate Detector
+
+    alt CA-02: Intento de modificar identificación, estado o asignaciones
+        Fachada -> Auditor : registrarEventoAuditoria(\nACTUALIZACION_DOCENTE_CAMPOS_INMUTABLES,\nresultado="Bloqueado")
+        activate Auditor
+        Auditor --> Fachada : evento registrado
+        deactivate Auditor
+        Fachada --> Vista : 400 { exito: false, codigo: MODIFICACION_CAMPOS_INMUTABLES,\ncamposBloqueados, docente: docenteActual.aDTO() }
+        Vista -> Vista : mostrarResultado(mensajeBloqueo)
+        Vista --> Actor : rechaza explícitamente la modificación;\nidentificación, estado e historial siguen intactos
+    else Campos inmutables respetados
+        Fachada -> Validador : validarDatosActualizacion(datosNuevos)
+        activate Validador
+        Validador -> Validador : valida obligatoriedad y formato FMT-03/FMT-05\n(nombres, apellidos, correo, teléfono opcional, área)
+        Validador --> Fachada : resultadoValidacion (datosNormalizados, erroresCampos)
+        deactivate Validador
+
+        alt Datos incompletos o formato FMT-03/FMT-05 inválido (RNF-02)
+            Fachada --> Vista : 400 { exito: false, codigo: CAMPOS_INCOMPLETOS | DATOS_DOCENTE_INVALIDOS,\nerroresCampos }
+            Vista -> Vista : marcarErrorEditar(erroresCampos)\nconserva cambios válidos en pantalla (RNF-02)
+            Vista --> Actor : señala campos a corregir sin perder datos válidos
+        else Datos editables válidos
+            Fachada -> Detector : detectarCambios(docenteActual, datosNormalizados)
+            activate Detector
+            Detector -> Detector : compara los 5 campos editables normalizados\ncontra los valores vigentes del docente
+            Detector --> Fachada : deteccion (hayCambios, camposModificados)
+            deactivate Detector
+
+            alt CA-04 (Alternativo): Sin cambios reales respecto a los datos actuales
+                Fachada --> Vista : 200 { exito: true, sinCambios: true, codigo: SIN_CAMBIOS_DOCENTE,\nmensaje: "No existen cambios para guardar." }
+                note right of Fachada
+                  No se ejecuta UPDATE ni se dispara
+                  auditoría redundante en base de datos.
+                end note
+                Vista -> Vista : mostrarResultado(info, "No existen cambios para guardar.")
+                Vista --> Actor : informa "No existen cambios para guardar."
+            else Existen cambios reales
+                Fachada -> Auditor : existeCorreo(datosNormalizados.correo,\ndocenteActual.numeroIdentificacion)
+                activate Auditor
+                Auditor -> Repo : existeCorreo(correo, excluirIdentificacion)
+                activate Repo
+                Repo --> Auditor : correoDeOtroDocente : boolean
+                deactivate Repo
+                Auditor --> Fachada : correoDeOtroDocente
+                deactivate Auditor
+
+                alt CA-03: Correo pertenece a otro docente registrado (RNF-09)
+                    Fachada -> Auditor : registrarEventoAuditoria(\nACTUALIZACION_DOCENTE_CORREO_DUPLICADO,\nresultado="Fallido")
+                    activate Auditor
+                    Auditor --> Fachada : evento registrado
+                    deactivate Auditor
+                    Fachada --> Vista : 409 { exito: false, codigo: CORREO_DUPLICADO,\nerroresCampos: { correo } }
+                    Vista -> Vista : marcarErrorEditar("correo", mensaje)\nconserva demás cambios válidos (RNF-02)
+                    Vista --> Actor : rechaza el correo duplicado (permite conservar el propio)
+                else Correo disponible (propio o libre)
+                    Fachada -> Docente : new Docente({ ...camposInmutablesOriginales,\n...datosNormalizados })
+                    activate Docente
+                    Docente --> Fachada : docenteAActualizar
+                    deactivate Docente
+
+                    Fachada -> Auditor : actualizar(docenteAActualizar,\n{ responsable, valorAnterior: docenteActual.aDTO() })
+                    activate Auditor
+                    Auditor -> Repo : actualizar(docenteAActualizar)
+                    activate Repo
+                    Repo -> Repo : BEGIN -> UPDATE docentes\nSET nombres, apellidos, correo, telefono,\narea_conocimiento, actualizado_en = NOW()\nWHERE LOWER(numero_identificacion) = LOWER($1)\n(conserva identificación, estado y asignaciones)
+
+                    alt CA-04: Error de almacenamiento en base de datos (RNF-10)
+                        Repo -> Repo : ROLLBACK (conserva íntegros datos anteriores)
+                        Repo --x Auditor : Error de persistencia
+                        deactivate Repo
+                        Auditor -> Auditor : registrarEventoAuditoria(ERROR_ACTUALIZAR_DOCENTE)
+                        Auditor --x Fachada : Error
+                        deactivate Auditor
+                        Fachada --> Vista : 500 { exito: false, codigo: ERROR_ACTUALIZACION_DOCENTE }
+                        Vista -> Vista : mostrarResultado(error)\nconserva datos digitados en modal
+                        Vista --> Actor : informa fallo de almacenamiento y que\nlos datos anteriores permanecen intactos (RNF-10)
+                    else CA-01: Actualización persistida con éxito
+                        Repo -> Repo : COMMIT
+                        Repo --> Auditor : docenteActualizado : Docente
+                        Auditor -> Auditor : registrarEventoAuditoria(\nACTUALIZAR_DOCENTE,\nvalorAnterior, valorNuevo,\nusuarioResponsable, fechaHora)
+                        Auditor --> Fachada : docenteActualizado
+                        Fachada --> Vista : 200 { exito: true, sinCambios: false,\ncodigo: DOCENTE_ACTUALIZADO,\ndocente: docenteActualizado.aDTO() }
+                        Vista -> Vista : cerrarModalEditarDocente()\nmostrarResultado(exito) y dispara "sic:docente-actualizado"\npara refrescar la tabla RF-07
+                        Vista --> Actor : confirma actualización exitosa conservando\nidentificación, estado e historial de asignaciones
+                    end
+                end
+            end
+        end
+    end
+end
+
+deactivate Fachada
+deactivate Vista
+@enduml

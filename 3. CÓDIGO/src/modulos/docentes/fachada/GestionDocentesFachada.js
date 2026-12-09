@@ -5,6 +5,7 @@
  * coordinando:
  *  - ValidadorDocente (FMT-03, FMT-05, algoritmo oficial de cédula ecuatoriana)
  *  - ValidadorCriteriosDocente (validación y normalización de criterios RF-07)
+ *  - DetectorCambiosDocente (protección de campos inmutables y detección de cambios reales RF-32)
  *  - RepositorioDocente envuelto dinámicamente por decoradores apilados:
  *      MetricasConsultaDocenteDecorador(AuditoriaDocenteDecorador(RepositorioDocente))
  *
@@ -14,11 +15,12 @@
  *  - Turno 5 (Camila Bohórquez — SCRUM-13 / RF-07):
  *      consultarDocentes, obtenerDetalleDocente (IMPLEMENTADO)
  *  - Turno 6 (Steven Benalcázar — SCRUM-14 / RF-32):
- *      actualizarDocente (CONTRATO PREPARADO)
+ *      actualizarDocente (IMPLEMENTADO)
  */
 const Docente = require('../modelo/Docente');
 const ValidadorDocente = require('../logica/ValidadorDocente');
 const ValidadorCriteriosDocente = require('../logica/ValidadorCriteriosDocente');
+const DetectorCambiosDocente = require('../logica/DetectorCambiosDocente');
 const RepositorioDocente = require('../datos/RepositorioDocente');
 const AuditoriaDocenteDecorador = require('../datos/decoradores/AuditoriaDocenteDecorador');
 const MetricasConsultaDocenteDecorador = require('../datos/decoradores/MetricasConsultaDocenteDecorador');
@@ -33,11 +35,13 @@ class GestionDocentesFachada {
    * @param {Object} [dependencias.repositorio]
    * @param {ValidadorDocente} [dependencias.validador]
    * @param {ValidadorCriteriosDocente} [dependencias.validadorCriterios]
+   * @param {DetectorCambiosDocente} [dependencias.detectorCambios]
    */
   constructor({
     repositorio = null,
     validador = new ValidadorDocente(),
     validadorCriterios = new ValidadorCriteriosDocente(),
+    detectorCambios = null,
   } = {}) {
     this.repositorio =
       repositorio ||
@@ -46,6 +50,7 @@ class GestionDocentesFachada {
       );
     this.validador = validador;
     this.validadorCriterios = validadorCriterios;
+    this.detectorCambios = detectorCambios || new DetectorCambiosDocente(validador);
   }
 
   /**
@@ -506,20 +511,235 @@ class GestionDocentesFachada {
   }
 
   /**
-   * RF-32 / CU-03.3 — Actualizar datos de un docente (Reservado para Turno 6: Steven Benalcázar — SCRUM-14).
-   * @param {string} _identificacion
-   * @param {Object} _datos
-   * @param {string} [_responsable]
+   * RF-32 / CU-03.3 — Actualizar información del docente (Turno 6: Steven Benalcázar — SCRUM-14, SCRUM-48, SCRUM-49).
+   * Verifica existencia del docente, bloquea alteraciones sobre campos inmutables (`tipoIdentificacion`,
+   * `numeroIdentificacion`, `estado`, `asignaciones`), valida formatos FMT-03/FMT-05 mediante `ValidadorDocente`,
+   * detecta la ausencia de cambios reales sin escribir ni auditar innecesariamente, garantiza unicidad de correo
+   * excluyendo al propio docente (`existeCorreo(correo, identificacion)`) y persiste de forma atómica (RNF-10)
+   * con auditoría automática de valores anteriores y nuevos vía `AuditoriaDocenteDecorador` (RNF-11).
+   *
+   * @param {string} identificacion Número de identificación del docente a actualizar
+   * @param {Object} datosNuevos Campos permitidos (nombres, apellidos, correo, telefono, areaConocimiento)
+   * @param {string} [responsable='sistema'] Correo de la Jefa Académica responsable
    * @returns {Promise<Object>}
    */
-  async actualizarDocente(_identificacion, _datos, _responsable = 'sistema') {
-    return {
-      exito: false,
-      statusCode: 501,
-      codigo: 'NO_IMPLEMENTADO',
-      mensaje:
-        'La actualización de docentes (RF-32) está reservada para el Turno 6 (Steven Benalcázar).',
-    };
+  async actualizarDocente(identificacion, datosNuevos = {}, responsable = 'sistema') {
+    const responsableLimpio =
+      typeof responsable === 'string' && responsable.trim().length > 0
+        ? responsable.trim().toLowerCase()
+        : 'sistema';
+
+    const idLimpio = typeof identificacion === 'string' ? identificacion.trim() : '';
+    if (!idLimpio) {
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: 'IDENTIFICACION_REQUERIDA',
+        mensaje: 'Debe proporcionar el número de identificación del docente a actualizar.',
+      };
+    }
+
+    // 1. Verificar que el docente exista (SCRUM-48)
+    let docenteActual;
+    try {
+      docenteActual = await this.repositorio.buscarPorIdentificacion(idLimpio);
+    } catch (_error) {
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_ACTUALIZACION_DOCENTE',
+        mensaje:
+          'No fue posible consultar la información actual del docente debido a un error de almacenamiento. Intente nuevamente.',
+      };
+    }
+
+    if (!docenteActual) {
+      await this._auditar({
+        usuarioResponsable: responsableLimpio,
+        accion: 'ACTUALIZACION_DOCENTE_NO_ENCONTRADO',
+        entidad: 'docentes',
+        registroId: idLimpio,
+        valorAnterior: null,
+        valorNuevo: null,
+        resultado: 'Fallido',
+        detalle: 'Intento de actualización sobre una identificación de docente inexistente.',
+      });
+
+      return {
+        exito: false,
+        statusCode: 404,
+        codigo: 'DOCENTE_NO_ENCONTRADO',
+        mensaje: 'No se encontró ningún docente registrado con la identificación proporcionada.',
+      };
+    }
+
+    const dtoActual = typeof docenteActual.aDTO === 'function' ? docenteActual.aDTO() : { ...docenteActual };
+
+    // 2. Protección de campos inmutables (SCRUM-49 / CA-02)
+    const verificacionInmutables = this.detectorCambios.validarCamposInmutables(
+      datosNuevos,
+      docenteActual
+    );
+    if (!verificacionInmutables.valido) {
+      await this._auditar({
+        usuarioResponsable: responsableLimpio,
+        accion: 'ACTUALIZACION_DOCENTE_CAMPOS_INMUTABLES',
+        entidad: 'docentes',
+        registroId: docenteActual.numeroIdentificacion,
+        valorAnterior: dtoActual,
+        valorNuevo: {
+          camposBloqueados: verificacionInmutables.camposBloqueados,
+        },
+        resultado: 'Bloqueado',
+        detalle: verificacionInmutables.mensaje,
+      });
+
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: verificacionInmutables.codigo,
+        mensaje: verificacionInmutables.mensaje,
+        camposBloqueados: verificacionInmutables.camposBloqueados,
+        erroresCampos: verificacionInmutables.erroresCampos,
+        docente: dtoActual,
+      };
+    }
+
+    // 3. Validar completitud y formato FMT-03 / FMT-05 de los campos editables (SCRUM-48 / RNF-02)
+    const validacion = this.validador.validarDatosActualizacion(datosNuevos);
+    if (!validacion.valido) {
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: validacion.codigo,
+        mensaje: validacion.mensajeGeneral,
+        erroresCampos: validacion.erroresCampos,
+      };
+    }
+
+    const datosNorm = validacion.datosNormalizados;
+
+    // 4. Detección de sin cambios (SCRUM-49 / CA-04): evita UPDATE y auditoría redundantes
+    const deteccion = this.detectorCambios.detectarCambios(docenteActual, datosNorm);
+    if (!deteccion.hayCambios) {
+      return {
+        exito: true,
+        sinCambios: true,
+        statusCode: 200,
+        codigo: 'SIN_CAMBIOS_DOCENTE',
+        mensaje: 'No existen cambios para guardar.',
+        docente: dtoActual,
+      };
+    }
+
+    // 5. Validar unicidad del correo electrónico excluyendo al propio docente (SCRUM-48 / CA-03 / RNF-09)
+    let correoDeOtroDocente = false;
+    try {
+      correoDeOtroDocente = await this.repositorio.existeCorreo(
+        datosNorm.correo,
+        docenteActual.numeroIdentificacion
+      );
+    } catch (_error) {
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_ACTUALIZACION_DOCENTE',
+        mensaje:
+          'No fue posible validar la disponibilidad del correo electrónico debido a un error de almacenamiento. Se conservaron íntegramente los datos anteriores; intente nuevamente.',
+      };
+    }
+
+    if (correoDeOtroDocente) {
+      const mensajeDuplicado =
+        'Ya existe otro docente registrado con el correo electrónico ingresado.';
+
+      await this._auditar({
+        usuarioResponsable: responsableLimpio,
+        accion: 'ACTUALIZACION_DOCENTE_CORREO_DUPLICADO',
+        entidad: 'docentes',
+        registroId: docenteActual.numeroIdentificacion,
+        valorAnterior: { correo: docenteActual.correo },
+        valorNuevo: { correo: datosNorm.correo },
+        resultado: 'Fallido',
+        detalle: mensajeDuplicado,
+      });
+
+      return {
+        exito: false,
+        statusCode: 409,
+        codigo: 'CORREO_DUPLICADO',
+        mensaje: mensajeDuplicado,
+        erroresCampos: {
+          correo: 'Ya existe otro docente registrado con este correo electrónico.',
+        },
+      };
+    }
+
+    // 6. Construir entidad preservando estrictamente identificación y estado originales (CA-01)
+    const docenteAActualizar = new Docente({
+      tipoIdentificacion: docenteActual.tipoIdentificacion,
+      numeroIdentificacion: docenteActual.numeroIdentificacion,
+      nombres: datosNorm.nombres,
+      apellidos: datosNorm.apellidos,
+      correo: datosNorm.correo,
+      telefono: datosNorm.telefono,
+      areaConocimiento: datosNorm.areaConocimiento,
+      estado: docenteActual.estado,
+      creadoEn: docenteActual.creadoEn,
+    });
+
+    // 7. Persistencia atómica (RNF-10) + auditoría transparente de valorAnterior/valorNuevo vía Decorador (RNF-11)
+    try {
+      const docenteActualizado = await this.repositorio.actualizar(docenteAActualizar, {
+        responsable: responsableLimpio,
+        valorAnterior: dtoActual,
+      });
+
+      if (!docenteActualizado) {
+        return {
+          exito: false,
+          statusCode: 500,
+          codigo: 'ERROR_ACTUALIZACION_DOCENTE',
+          mensaje:
+            'No fue posible confirmar la actualización del docente. Se conservaron los datos anteriores; intente nuevamente.',
+        };
+      }
+
+      return {
+        exito: true,
+        sinCambios: false,
+        statusCode: 200,
+        codigo: 'DOCENTE_ACTUALIZADO',
+        mensaje: 'Información del docente actualizada correctamente.',
+        camposModificados: deteccion.camposModificados,
+        docente: typeof docenteActualizado.aDTO === 'function'
+          ? docenteActualizado.aDTO()
+          : docenteActualizado,
+      };
+    } catch (error) {
+      // Manejo defensivo ante condición de carrera sobre restricción UNIQUE de correo (23505)
+      if (error && error.code === '23505') {
+        return {
+          exito: false,
+          statusCode: 409,
+          codigo: 'CORREO_DUPLICADO',
+          mensaje: 'Ya existe otro docente registrado con el correo electrónico ingresado.',
+          erroresCampos: {
+            correo: 'Ya existe otro docente registrado con este correo electrónico.',
+          },
+        };
+      }
+
+      // CA-04 / RNF-10: Ante error de almacenamiento, conservar íntegramente los datos anteriores
+      // AuditoriaDocenteDecorador ya registró `ERROR_ACTUALIZAR_DOCENTE`.
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_ACTUALIZACION_DOCENTE',
+        mensaje:
+          'No fue posible guardar los cambios del docente debido a un error de almacenamiento. Se conservaron íntegramente los datos anteriores; intente nuevamente.',
+      };
+    }
   }
 }
 
