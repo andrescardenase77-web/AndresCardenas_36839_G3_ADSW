@@ -44,12 +44,12 @@ class TokenRecuperacion {
   }
 
   /**
-   * Verifica si el token no ha sido usado y aún no ha expirado.
+   * Verifica si el token no ha sido usado y aún no ha expirado (ahora <= fechaExpiracion).
    * @param {Date} [ahora=new Date()]
    * @returns {boolean}
    */
   estaVigente(ahora = new Date()) {
-    return !this.usado && this.fechaExpiracion.getTime() > ahora.getTime();
+    return !this.usado && ahora.getTime() <= this.fechaExpiracion.getTime();
   }
 }
 

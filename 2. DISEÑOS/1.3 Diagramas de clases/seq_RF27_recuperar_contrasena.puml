@@ -1,0 +1,217 @@
+@startuml
+/'
+Archivo: seq_RF27_recuperar_contrasena.puml
+Versión: v1.0 | Fecha: 2026-12-09 | Autor: Steven Daniel Benalcázar Paspuel (Equipo G3: Cárdenas, Bohórquez, Benalcázar)
+Trazabilidad: SCRUM-11 (SCRUM-35..SCRUM-38) -> RF-27 -> CU-01.3 Recuperar contraseña -> Sprint 1
+Patrones aplicados:
+  - Fachada: AutenticacionFachada (evolución de ControlAutenticacion en CU01_AccederSistema.puml)
+  - Decorador: AuditoriaUsuarioDecorador envuelve RepositorioUsuario (RNF-11, RNF-14, RNF-15)
+Criterios cubiertos: CA-01, CA-02, CA-03, anti-enumeración, RNF-02, RNF-07, RNF-10 (atomicidad),
+                     RNF-11, RNF-14, RNF-15, RNF-17, RNF-18, FMT-02, FMT-03
+'/
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Usuario del sistema\n(Jefe Académico, Jefe TICS,\nParticipante, Director)" as Actor
+boundary "PantallaRecuperarPassword\n<<boundary>>" as Vista
+control "AutenticacionFachada\n<<facade / control>>" as Fachada
+participant "ValidadorCredenciales\n<<logic / FMT-03>>" as ValCorreo
+participant "GestorTokenRecuperacion\n<<logic / FMT-02>>" as GestorToken
+participant "ServicioCorreoRecuperacion\n<<logic / RNF-07, RNF-17>>" as Correo
+participant "ValidadorPoliticaContrasena\n<<logic / FMT-02, RNF-18>>" as ValPass
+participant "ServicioHash\n<<logic / RNF-15>>" as Hash
+participant "AuditoriaUsuarioDecorador\n<<decorator / RNF-11, RNF-14>>" as Auditor
+database "RepositorioUsuario\n<<repository>>" as Repo
+entity "Usuario\n<<entity>>" as Usuario
+entity "TokenRecuperacion\n<<entity>>" as Token
+
+== Fase 1: Solicitar enlace de recuperación (POST /api/auth/recuperar-contrasena) ==
+
+Actor -> Vista : ingresa correo institucional\ny solicita enlace de recuperación
+activate Vista
+Vista -> Vista : solicitarEnlace(correo)\nvalida formato local FMT-03
+Vista -> Fachada : POST /api/auth/recuperar-contrasena\nrecuperarContrasena(correo)
+activate Fachada
+
+Fachada -> ValCorreo : normalizarCorreo(correo)\nvalidarFormatoCorreo(correoNormalizado)
+activate ValCorreo
+ValCorreo --> Fachada : formatoValido : boolean
+deactivate ValCorreo
+
+alt CA-02: Correo vacío o formato inválido (FMT-03)
+    Fachada --> Vista : 400 { exito: false, erroresCampos: { correo }, mensaje }
+    Vista -> Vista : mostrarResultado(erroresCampos)
+    Vista --> Actor : muestra error por campo sin códigos técnicos (RNF-02)
+else Formato de correo válido
+    Fachada -> Auditor : registrarEventoAuditoria(SOLICITUD_RECUPERACION_CONTRASENA)
+    activate Auditor
+    Auditor --> Fachada : evento registrado
+    deactivate Auditor
+
+    Fachada -> Auditor : buscarPorCorreo(correoNormalizado)
+    activate Auditor
+    Auditor -> Repo : buscarPorCorreo(correoNormalizado)
+    activate Repo
+    Repo --> Auditor : usuario : Usuario | null
+    deactivate Repo
+    Auditor --> Fachada : usuario
+    deactivate Auditor
+
+    alt CA-02: Cuenta inexistente o estado != Activo (Protección anti-enumeración)
+        Fachada -> Auditor : registrarEventoAuditoria(\nSOLICITUD_RECUPERACION_SIN_CUENTA_ACTIVA)
+        activate Auditor
+        Auditor --> Fachada : evento registrado (no genera token)
+        deactivate Auditor
+        Fachada --> Vista : 200 { exito: true,\nmensaje: "Si el correo corresponde a una cuenta activa, recibirá un enlace..." }
+        Vista -> Vista : mostrarResultado(mensajeNeutro)
+        Vista --> Actor : mensaje neutro sin revelar si el correo existe
+    else Cuenta existente y estado == Activo
+        Fachada -> GestorToken : generarToken(usuario.correo, { TOKEN_EXPIRACION_MIN: 30 })
+        activate GestorToken
+        create Token
+        GestorToken -> Token : new TokenRecuperacion(\nvalor=randomBytes(32), fechaExpiracion=+30min, usado=false)
+        GestorToken --> Fachada : token : TokenRecuperacion
+        deactivate GestorToken
+
+        Fachada -> Auditor : guardarToken(token)
+        activate Auditor
+        Auditor -> Repo : guardarToken(token)
+        activate Repo
+        Repo --> Auditor : tokenGuardado : TokenRecuperacion
+        deactivate Repo
+        Auditor -> Auditor : registrarEventoAuditoria(\nGENERAR_TOKEN_RECUPERACION,\nregistroId=sha256(token) sin valor plano RNF-14)
+        Auditor --> Fachada : tokenGuardado
+        deactivate Auditor
+
+        Fachada -> Correo : enviarEnlaceRecuperacion({ correo, tokenGuardado, 30 })
+        activate Correo
+        alt Canal externo falla (RNF-07: tolerancia a fallos)
+            Correo --> Fachada : { enviado: false, modo: "error" }
+            Fachada -> Auditor : registrarEventoAuditoria(\nENVIO_CORREO_RECUPERACION_FALLIDO, huella SHA-256)
+            activate Auditor
+            Auditor --> Fachada : error auditado (sin revertir token)
+            deactivate Auditor
+        else Envío exitoso o simulación local
+            Correo --> Fachada : { enviado: true, modo: "transporte" | "simulacion" }
+            Fachada -> Auditor : registrarEventoAuditoria(\nENVIO_CORREO_RECUPERACION, huella SHA-256)
+            activate Auditor
+            Auditor --> Fachada : envío auditado
+            deactivate Auditor
+        end
+        deactivate Correo
+
+        Fachada --> Vista : 200 { exito: true,\nmensaje: "Si el correo corresponde a una cuenta activa, recibirá un enlace..." }
+        Vista -> Vista : mostrarResultado(mensajeNeutro)
+        Vista --> Actor : confirma procesamiento con mensaje neutro anti-enumeración
+    end
+end
+
+deactivate Fachada
+deactivate Vista
+
+== Fase 2: Definir nueva contraseña mediante token (POST /api/auth/restablecer-contrasena) ==
+
+Actor -> Vista : accede a /recuperar-password.html?token=...\ne ingresa nueva contraseña y confirmación
+activate Vista
+Vista -> Vista : definirNuevaContrasena(token, nueva, confirmacion)\ny valida reglas visuales FMT-02
+Vista -> Fachada : POST /api/auth/restablecer-contrasena\nrestablecerContrasena(token, nueva, confirmacion)
+activate Fachada
+
+Fachada -> Auditor : buscarToken(tokenLimpio)
+activate Auditor
+Auditor -> Repo : buscarToken(tokenLimpio)
+activate Repo
+Repo --> Auditor : tokenEntidad : TokenRecuperacion | null
+deactivate Repo
+Auditor --> Fachada : tokenEntidad
+deactivate Auditor
+
+Fachada -> GestorToken : validarToken(tokenEntidad, ahora)
+activate GestorToken
+GestorToken -> Token : verifica usado == false\ny estaVigente(ahora <= fechaExpiracion)
+GestorToken --> Fachada : validacionToken
+deactivate GestorToken
+
+alt CA-02: Token inexistente, ya utilizado (usado == true) o expirado
+    Fachada -> Auditor : registrarEventoAuditoria(\nRESTABLECER_CONTRASENA_FALLIDO, huella SHA-256)
+    activate Auditor
+    Auditor --> Fachada : rechazo auditado sin exponer token (RNF-14)
+    deactivate Auditor
+    Fachada --> Vista : 400 { exito: false, codigo: TOKEN_INVALIDO|TOKEN_USADO|TOKEN_EXPIRADO }
+    Vista -> Vista : mostrarResultado(mensajeClaro)
+    Vista --> Actor : rechaza restablecimiento sin modificar contraseña
+else Token válido y vigente
+    Fachada -> ValPass : validarNuevaYConfirmacion({ nueva, confirmacion })
+    activate ValPass
+    ValPass -> ValPass : validarPolitica(nueva) [FMT-02]\nvalidarConfirmacion(nueva, confirmacion)
+    ValPass --> Fachada : validacionPassword
+    deactivate ValPass
+
+    alt CA-02: Contraseña incumple FMT-02 o confirmación no coincide
+        Fachada -> Auditor : registrarEventoAuditoria(\nRESTABLECER_CONTRASENA_FALLIDO, sin credenciales)
+        activate Auditor
+        Auditor --> Fachada : rechazo auditado (token permanece sin usar)
+        deactivate Auditor
+        Fachada --> Vista : 400 { exito: false, erroresCampos, mensaje }
+        Vista -> Vista : mostrarResultado(erroresCampos)
+        Vista --> Actor : muestra errores por campo sin invalidar el token
+    else Política FMT-02 y confirmación válidas
+        Fachada -> Auditor : buscarPorCorreo(tokenEntidad.usuarioCorreo)
+        activate Auditor
+        Auditor -> Repo : buscarPorCorreo(tokenEntidad.usuarioCorreo)
+        activate Repo
+        Repo --> Auditor : usuario : Usuario | null
+        deactivate Repo
+        Auditor --> Fachada : usuario
+        deactivate Auditor
+
+        Fachada -> Hash : generarHash(nueva)\n[scrypt + sal individual RNF-15]
+        activate Hash
+        Hash --> Fachada : nuevoHash : String
+        deactivate Hash
+
+        Fachada -> Auditor : actualizarContrasena(usuario, nuevoHash,\n{ contrasenaTemporal: false, tokenInvalidar: tokenEntidad })
+        activate Auditor
+        Auditor -> Repo : actualizarContrasena(usuario, nuevoHash, opciones)
+        activate Repo
+        note right of Repo
+          Transacción SQL atómica (RNF-10):
+          BEGIN
+            UPDATE usuarios SET contrasena_hash,
+              contrasena_temporal = FALSE,
+              intentos_fallidos = 0, bloqueado_hasta = NULL
+            UPDATE tokens_recuperacion SET usado = TRUE
+              WHERE valor = $1 AND usado = FALSE AND fecha_expiracion >= NOW()
+          COMMIT / ROLLBACK
+        end note
+
+        alt CA-03 / RNF-10: Error de almacenamiento
+            Repo -> Repo : ROLLBACK (conserva contraseña previa\ny deja token con usado = false)
+            Repo --x Auditor : Error de persistencia
+            deactivate Repo
+            Auditor -> Auditor : registrarEventoAuditoria(\nERROR_RESTABLECER_CONTRASENA,\nhuella SHA-256, sin secretos RNF-14)
+            Auditor --x Fachada : Error
+            deactivate Auditor
+            Fachada --> Vista : 500 { exito: false, mensaje }
+            Vista -> Vista : mostrarResultado(mensajeError)
+            Vista --> Actor : informa fallo manteniendo contraseña y token intactos
+        else CA-01: Persistencia atómica exitosa
+            Repo --> Usuario : actualiza contrasenaHash,\ncontrasenaTemporal = false, desbloquea cuenta
+            Repo --> Token : marca usado = true (invalidación inmediata)
+            Repo --> Auditor : usuarioActualizado : Usuario
+            Auditor -> Auditor : registrarEventoAuditoria(RESTABLECER_CONTRASENA)\nregistrarEventoAuditoria(INVALIDAR_TOKEN_RECUPERACION)\n[solo huella SHA-256, sin contraseñas ni token plano]
+            Auditor --> Fachada : usuarioActualizado
+
+            Fachada --> Vista : 200 { exito: true, codigo: CONTRASENA_RESTABLECIDA,\nredirigirA: "/login.html" }
+            Vista -> Vista : limpia formulario y ?token= de URL\nmostrarResultado(exito)
+            Vista --> Actor : confirma restablecimiento y habilita ir a iniciar sesión
+        end
+    end
+end
+
+deactivate Fachada
+deactivate Vista
+@enduml

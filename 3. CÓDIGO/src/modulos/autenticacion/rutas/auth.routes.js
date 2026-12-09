@@ -89,13 +89,41 @@ function crearAuthRouter(fachadaInstancia = new AutenticacionFachada()) {
     }
   });
 
-  // ============================================================================
-  // PUNTO DE MONTAJE PARA TURNO 3 (integración sin conflictos sobre main)
-  // ============================================================================
+  /**
+   * POST /api/auth/recuperar-contrasena — RF-27 Solicitar enlace de recuperación
+   * (Turno 3: Steven Daniel Benalcázar — SCRUM-11 / SCRUM-36).
+   * Comunica exclusivamente con `AutenticacionFachada.recuperarContrasena(correo)` (Patrón Fachada).
+   */
+  router.post('/recuperar-contrasena', async (req, res, next) => {
+    try {
+      const { correo } = req.body || {};
+      const resultado = await fachadaInstancia.recuperarContrasena(correo);
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
-  // TURNO 3 (Steven Daniel Benalcázar — SCRUM-11 / RF-27: Recuperar y restablecer contraseña):
-  // router.post('/recuperar-password', async (req, res, next) => { ... fachadaInstancia.recuperarContrasena(...) });
-  // router.post('/restablecer-password', async (req, res, next) => { ... fachadaInstancia.restablecerContrasena(...) });
+  /**
+   * POST /api/auth/restablecer-contrasena — RF-27 Restablecer contraseña con token de un solo uso
+   * (Turno 3: Steven Daniel Benalcázar — SCRUM-11 / SCRUM-37).
+   * Comunica exclusivamente con `AutenticacionFachada.restablecerContrasena(...)` (Patrón Fachada).
+   */
+  router.post('/restablecer-contrasena', async (req, res, next) => {
+    try {
+      const { token, nuevaContrasena, confirmacion } = req.body || {};
+      const resultado = await fachadaInstancia.restablecerContrasena(
+        token,
+        nuevaContrasena,
+        confirmacion
+      );
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   return router;
 }
