@@ -1,0 +1,149 @@
+@startuml
+/'
+Archivo: diagrama_clases_decorator.puml
+Versión: v1.1 (Sintetizado) | Fecha: 2026-12-09 | Equipo G3: Cárdenas, Bohórquez, Benalcázar
+Sistema: SIC (Sistema de Inscripción a Cursos — CEPEIGE)
+Patrón de diseño: Decorator (Estructural GoF)
+'/
+
+title Diagrama de Clases — Patrón Decorator (SIC - CEPEIGE)
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam packageStyle rectangle
+skinparam nodesep 35
+skinparam ranksep 38
+hide empty members
+
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #2C3E50
+    ArrowColor #2C3E50
+    HeaderBackgroundColor #ECF0F1
+    BackgroundColor<<Client>> #F4ECF7
+    BorderColor<<Client>> #7D3C98
+    BackgroundColor<<ConcreteComponent>> #E8F8F5
+    BorderColor<<ConcreteComponent>> #1E8449
+    BackgroundColor<<Decorator>> #FEF9E7
+    BorderColor<<Decorator>> #B7950B
+    BackgroundColor<<ConcreteDecorator>> #FDEDEC
+    BorderColor<<ConcreteDecorator>> #B03A2E
+}
+
+skinparam interface {
+    BackgroundColor #EBF5FB
+    BorderColor #2471A3
+}
+
+' ============================================================================
+' MÓDULO AUTENTICACIÓN (CU-01)
+' ============================================================================
+package "Módulo Autenticación (CU-01)" {
+
+    class AutenticacionFachada <<Client>>
+
+    interface IRepositorioUsuario <<Component>> {
+        + crearSesion(sesion): Promise<Sesion>
+        + registrarIntentoFallido(usuario, politica): Promise<Usuario>
+        + actualizarContrasena(usuario, hash, opc): Promise<Usuario>
+        + guardarToken(token): Promise<TokenRecuperacion>
+    }
+
+    class RepositorioUsuario <<ConcreteComponent>> {
+        + crearSesion(sesion): Promise<Sesion>
+        + registrarIntentoFallido(usuario, politica): Promise<Usuario>
+        + actualizarContrasena(usuario, hash, opc): Promise<Usuario>
+        + guardarToken(token): Promise<TokenRecuperacion>
+    }
+
+    class RepositorioUsuarioDecorador <<Decorator>> {
+        # repositorio: IRepositorioUsuario
+        + constructor(repositorioEnvuelto: IRepositorioUsuario)
+        + crearSesion(sesion): Promise<Sesion>
+        + registrarIntentoFallido(usuario, politica): Promise<Usuario>
+        + actualizarContrasena(usuario, hash, opc): Promise<Usuario>
+        + guardarToken(token): Promise<TokenRecuperacion>
+    }
+
+    class AuditoriaUsuarioDecorador <<ConcreteDecorator>> {
+        + registrarEventoAuditoria(evento): Promise<void>
+        + {static} huellaToken(valorToken): String
+        + crearSesion(sesion): Promise<Sesion>
+        + actualizarContrasena(usuario, hash, opc): Promise<Usuario>
+        + guardarToken(token): Promise<TokenRecuperacion>
+    }
+}
+
+' ============================================================================
+' MÓDULO GESTIÓN DE DOCENTES (CU-03)
+' ============================================================================
+package "Módulo Gestión de Docentes (CU-03)" {
+
+    class GestionDocentesFachada <<Client>>
+
+    interface IRepositorioDocente <<Component>> {
+        + guardar(docente, contexto): Promise<Docente>
+        + buscar(criterios): Promise<Docente[]>
+        + buscarPorIdentificacion(id): Promise<Docente>
+        + actualizar(docente, contexto): Promise<Docente>
+        + cambiarEstado(id, estado, contexto): Promise<Docente>
+    }
+
+    class RepositorioDocente <<ConcreteComponent>> {
+        + guardar(docente): Promise<Docente>
+        + buscar(criterios): Promise<Docente[]>
+        + buscarPorIdentificacion(id): Promise<Docente>
+        + actualizar(docente): Promise<Docente>
+        + cambiarEstado(id, estado): Promise<Docente>
+    }
+
+    class RepositorioDocenteDecorador <<Decorator>> {
+        # repositorio: IRepositorioDocente
+        + constructor(repositorioEnvuelto: IRepositorioDocente)
+        + guardar(docente, contexto): Promise<Docente>
+        + buscar(criterios): Promise<Docente[]>
+        + buscarPorIdentificacion(id): Promise<Docente>
+        + actualizar(docente, contexto): Promise<Docente>
+        + cambiarEstado(id, estado, contexto): Promise<Docente>
+    }
+
+    class AuditoriaDocenteDecorador <<ConcreteDecorator>> {
+        + registrarEventoAuditoria(evento): Promise<void>
+        + guardar(docente, contexto): Promise<Docente>
+        + actualizar(docente, contexto): Promise<Docente>
+        + cambiarEstado(id, estado, contexto): Promise<Docente>
+    }
+
+    class MetricasConsultaDocenteDecorador <<ConcreteDecorator>> {
+        - _metricas: Object
+        + obtenerMetricasConsultas(): Object
+        + buscar(criterios): Promise<Docente[]>
+        + buscarPorIdentificacion(id): Promise<Docente>
+    }
+}
+
+' ============================================================================
+' RELACIONES
+' ============================================================================
+AutenticacionFachada --> IRepositorioUsuario : usa
+RepositorioUsuario ..|> IRepositorioUsuario
+RepositorioUsuarioDecorador ..|> IRepositorioUsuario
+RepositorioUsuarioDecorador "1" o--> "1" IRepositorioUsuario : envuelve
+AuditoriaUsuarioDecorador --|> RepositorioUsuarioDecorador
+
+GestionDocentesFachada --> IRepositorioDocente : usa
+RepositorioDocente ..|> IRepositorioDocente
+RepositorioDocenteDecorador ..|> IRepositorioDocente
+RepositorioDocenteDecorador "1" o--> "1" IRepositorioDocente : envuelve
+AuditoriaDocenteDecorador --|> RepositorioDocenteDecorador
+MetricasConsultaDocenteDecorador --|> RepositorioDocenteDecorador
+
+note bottom of MetricasConsultaDocenteDecorador
+  Apilamiento dinámico en ejecución:
+  MetricasConsultaDocenteDecorador(
+    AuditoriaDocenteDecorador(RepositorioDocente)
+  )
+end note
+
+@enduml

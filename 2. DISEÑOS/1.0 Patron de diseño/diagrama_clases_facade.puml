@@ -1,0 +1,148 @@
+@startuml
+/'
+Archivo: diagrama_clases_facade.puml
+Versión: v1.1 (Sintetizado) | Fecha: 2026-12-09 | Equipo G3: Cárdenas, Bohórquez, Benalcázar
+Sistema: SIC (Sistema de Inscripción a Cursos — CEPEIGE)
+Patrón de diseño: Facade (Estructural GoF)
+'/
+
+title Diagrama de Clases — Patrón Facade (SIC - CEPEIGE)
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam packageStyle rectangle
+skinparam nodesep 30
+skinparam ranksep 38
+hide empty members
+
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #2C3E50
+    ArrowColor #2C3E50
+    HeaderBackgroundColor #ECF0F1
+    BackgroundColor<<Client>> #F4ECF7
+    BorderColor<<Client>> #7D3C98
+    BackgroundColor<<Facade>> #D6EAF8
+    BorderColor<<Facade>> #1B4F72
+    BackgroundColor<<Subsystem>> #E8F8F5
+    BorderColor<<Subsystem>> #1E8449
+}
+
+' ============================================================================
+' MÓDULO AUTENTICACIÓN (CU-01)
+' ============================================================================
+package "Módulo Autenticación (CU-01)" {
+
+    class "auth.routes" as AuthRoutes <<Client>>
+
+    class AutenticacionFachada <<Facade>> {
+        + iniciarSesion(correo, contrasena): Promise<Object>
+        + obtenerSesion(idSesion): Promise<Object>
+        + cerrarSesion(idSesion): Promise<Object>
+        + cambiarContrasena(correo, actual, nueva, conf): Promise<Object>
+        + recuperarContrasena(correo): Promise<Object>
+        + restablecerContrasena(token, nueva, conf): Promise<Object>
+    }
+
+    package "Subsistemas de Autenticación" {
+        class ValidadorCredenciales <<Subsystem>> {
+            + validarCamposLogin(correo, contrasena): Object
+        }
+
+        class ValidadorPoliticaContrasena <<Subsystem>> {
+            + validarPolitica(contrasena): Object
+            + validarCamposCambio(entrada): Object
+        }
+
+        class ServicioHash <<Subsystem>> {
+            + generarHash(contrasena): Promise<String>
+            + verificarContrasena(plano, hash): Promise<Boolean>
+        }
+
+        class GestorSesionPermisos <<Subsystem>> {
+            + construirSesion(usuario): Sesion
+            + obtenerPermisosPorPerfil(perfil): Object[]
+        }
+
+        class GestorTokenRecuperacion <<Subsystem>> {
+            + generarToken(correo): TokenRecuperacion
+            + validarToken(token): Object
+        }
+
+        class ServicioCorreoRecuperacion <<Subsystem>> {
+            + enviarEnlaceRecuperacion(datos): Promise<Object>
+        }
+
+        class RepositorioUsuario <<Subsystem>> {
+            + buscarPorCorreo(correo): Promise<Usuario>
+            + crearSesion(sesion): Promise<Sesion>
+            + actualizarContrasena(usuario, hash): Promise<Usuario>
+        }
+    }
+}
+
+' ============================================================================
+' MÓDULO GESTIÓN DE DOCENTES (CU-03)
+' ============================================================================
+package "Módulo Gestión de Docentes (CU-03)" {
+
+    class "docentes.routes" as DocentesRoutes <<Client>>
+
+    class GestionDocentesFachada <<Facade>> {
+        + registrarDocente(datos, responsable): Promise<Object>
+        + consultarDocentes(criterios, responsable): Promise<Object>
+        + obtenerDetalleDocente(id, responsable): Promise<Object>
+        + actualizarDocente(id, datos, responsable): Promise<Object>
+        + eliminarDocente(id, responsable): Promise<Object>
+    }
+
+    package "Subsistemas de Docentes" {
+        class ValidadorDocente <<Subsystem>> {
+            + validarDatosRegistro(datos): Object
+            + validarDatosActualizacion(datos): Object
+        }
+
+        class ValidadorCriteriosDocente <<Subsystem>> {
+            + validar(criterios): Object
+        }
+
+        class DetectorCambiosDocente <<Subsystem>> {
+            + validarCamposInmutables(datos, actual): Object
+            + detectarCambios(actual, nuevos): Object
+        }
+
+        class RepositorioDocente <<Subsystem>> {
+            + guardar(docente): Promise<Docente>
+            + buscar(criterios): Promise<Docente[]>
+            + actualizar(docente): Promise<Docente>
+            + cambiarEstado(id, estado): Promise<Docente>
+        }
+    }
+}
+
+' ============================================================================
+' RELACIONES — AUTENTICACIÓN
+' ============================================================================
+AuthRoutes --> AutenticacionFachada : único punto de entrada
+
+AutenticacionFachada o--> ValidadorCredenciales
+AutenticacionFachada o--> ValidadorPoliticaContrasena
+AutenticacionFachada o--> ServicioHash
+AutenticacionFachada o--> GestorSesionPermisos
+AutenticacionFachada o--> GestorTokenRecuperacion
+AutenticacionFachada o--> ServicioCorreoRecuperacion
+AutenticacionFachada o--> RepositorioUsuario : vía decorador\nde auditoría
+
+' ============================================================================
+' RELACIONES — GESTIÓN DE DOCENTES
+' ============================================================================
+DocentesRoutes --> GestionDocentesFachada : único punto de entrada
+DocentesRoutes --> AutenticacionFachada : valida sesión (FMT-01)
+
+GestionDocentesFachada o--> ValidadorDocente
+GestionDocentesFachada o--> ValidadorCriteriosDocente
+GestionDocentesFachada o--> DetectorCambiosDocente
+GestionDocentesFachada o--> RepositorioDocente : vía decoradores\n(métricas y auditoría)
+
+@enduml
