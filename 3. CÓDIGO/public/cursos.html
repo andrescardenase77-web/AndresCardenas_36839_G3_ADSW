@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gestión de Cursos | SIC - CEPEIGE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="barra-institucional">
+      <div class="barra-contenido">
+        <div class="marca-cepeige">
+          <div class="marca-insignia" aria-hidden="true">SIC</div>
+          <div class="marca-textos">
+            <span class="marca-titulo">CEPEIGE — Gestión de Cursos</span>
+            <span class="marca-subtitulo">Sistema de Inscripción a Cursos (CU-04)</span>
+          </div>
+        </div>
+
+        <div class="barra-acciones">
+          <div class="usuario-resumen">
+            <span id="cursos-usuario-correo" class="usuario-correo">Cargando...</span>
+            <span id="cursos-usuario-perfil" class="insignia-perfil">Jefa Académica</span>
+          </div>
+          <a href="/panel.html" id="btn-volver-panel" class="btn btn-barra">
+            Volver al panel
+          </a>
+          <button type="button" id="btn-cerrar-sesion" class="btn btn-primario">
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="contenedor-principal">
+      <div id="alerta-cursos" class="alerta" role="alert" aria-live="polite"></div>
+
+      <section class="encabezado-panel" aria-labelledby="titulo-gestion-cursos">
+        <div>
+          <h1 id="titulo-gestion-cursos">Gestión de Cursos</h1>
+          <p id="subtitulo-gestion-cursos">
+            Registre la información académica base de nuevos cursos del CEPEIGE en estado Borrador y prepare su oferta académica para configuración de condiciones y publicación.
+          </p>
+        </div>
+        <a href="/panel.html" class="btn btn-secundario">Panel principal</a>
+      </section>
+
+      <!-- ====================================================================== -->
+      <!-- SECCIÓN 1: REGISTRAR INFORMACIÓN ACADÉMICA (RF-08 / SCRUM-16 — Turno 1) -->
+      <!-- ====================================================================== -->
+      <section
+        id="seccion-registro-curso"
+        class="tarjeta seccion-modulo"
+        data-turno="1"
+        data-rf="RF-08"
+        aria-labelledby="titulo-registro-curso"
+      >
+        <div class="tarjeta-encabezado tarjeta-encabezado-compacto">
+          <div>
+            <h2 id="titulo-registro-curso">Registrar información académica del curso</h2>
+            <p>
+              Todos los campos marcados con <strong>*</strong> son obligatorios (FMT-04). El curso se registra con código único en estado inicial <strong>Borrador</strong>.
+            </p>
+          </div>
+          <span class="insignia-perfil">RF-08</span>
+        </div>
+
+        <div class="tarjeta-cuerpo">
+          <div id="alerta-registro-curso" class="alerta" role="alert" aria-live="polite"></div>
+
+          <form id="form-registrar-curso" novalidate>
+            <div class="rejilla-formulario-curso">
+              <div class="grupo-campo campo-ancho-completo">
+                <label for="curso-nombre" class="etiqueta-campo">
+                  Nombre del curso<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="curso-nombre"
+                  name="nombre"
+                  class="campo-texto"
+                  maxlength="150"
+                  placeholder="Ej.: Sistemas de Información Geográfica Aplicados a la Gestión Territorial"
+                  autocomplete="off"
+                  required
+                />
+                <span class="texto-ayuda">
+                  Ingrese un nombre académico claro (entre 3 y 150 caracteres).
+                </span>
+                <span id="error-nombre" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="curso-modalidad" class="etiqueta-campo">
+                  Modalidad<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <select
+                  id="curso-modalidad"
+                  name="modalidad"
+                  class="campo-texto"
+                  required
+                >
+                  <option value="">Seleccione una modalidad...</option>
+                </select>
+                <span class="texto-ayuda">
+                  Catálogo institucional vigente (FMT-04).
+                </span>
+                <span id="error-modalidad" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="curso-tipo" class="etiqueta-campo">
+                  Tipo de curso<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <select
+                  id="curso-tipo"
+                  name="tipo"
+                  class="campo-texto"
+                  required
+                >
+                  <option value="">Seleccione un tipo de curso...</option>
+                </select>
+                <span class="texto-ayuda">
+                  Catálogo académico vigente del CEPEIGE (FMT-04).
+                </span>
+                <span id="error-tipo" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="curso-horas-academicas" class="etiqueta-campo">
+                  Número de horas académicas<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="curso-horas-academicas"
+                  name="horasAcademicas"
+                  class="campo-texto"
+                  min="1"
+                  step="1"
+                  inputmode="numeric"
+                  placeholder="Ej.: 40"
+                  required
+                />
+                <span class="texto-ayuda">
+                  Debe ser un número entero mayor que cero.
+                </span>
+                <span id="error-horasAcademicas" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo">
+                <label for="curso-estado-inicial" class="etiqueta-campo">
+                  Estado inicial del curso
+                </label>
+                <input
+                  type="text"
+                  id="curso-estado-inicial"
+                  class="campo-texto campo-solo-lectura"
+                  value="Borrador"
+                  readonly
+                  disabled
+                  aria-readonly="true"
+                />
+                <span class="texto-ayuda">
+                  Asignado automáticamente por el sistema al guardar (FMT-04).
+                </span>
+              </div>
+
+              <div class="grupo-campo campo-ancho-completo">
+                <label for="curso-descripcion" class="etiqueta-campo">
+                  Descripción del curso<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <textarea
+                  id="curso-descripcion"
+                  name="descripcion"
+                  class="campo-texto campo-textarea"
+                  rows="3"
+                  maxlength="2000"
+                  placeholder="Describa el propósito general, alcance y perfil objetivo del curso..."
+                  required
+                ></textarea>
+                <span id="error-descripcion" class="error-campo" role="alert"></span>
+              </div>
+
+              <div class="grupo-campo campo-ancho-completo">
+                <label for="curso-contenido" class="etiqueta-campo">
+                  Contenido académico<span class="obligatorio" aria-hidden="true">*</span>
+                </label>
+                <textarea
+                  id="curso-contenido"
+                  name="contenido"
+                  class="campo-texto campo-textarea"
+                  rows="4"
+                  maxlength="5000"
+                  placeholder="Detalle las unidades, módulos temáticos y resultados de aprendizaje..."
+                  required
+                ></textarea>
+                <span id="error-contenido" class="error-campo" role="alert"></span>
+              </div>
+            </div>
+
+            <div class="acciones-formulario">
+              <button type="button" id="btn-limpiar-formulario-curso" class="btn btn-secundario">
+                Limpiar formulario
+              </button>
+              <button type="submit" id="btn-registrar-curso" class="btn btn-primario">
+                Registrar curso
+              </button>
+            </div>
+          </form>
+
+          <!-- Resumen del último curso registrado en la sesión actual -->
+          <div id="resumen-ultimo-curso" class="tarjeta-resumen-reciente oculto" aria-live="polite">
+            <div class="resumen-reciente-datos">
+              <span class="resumen-reciente-titulo" id="resumen-ultimo-curso-titulo"></span>
+              <span class="resumen-reciente-meta" id="resumen-ultimo-curso-meta"></span>
+            </div>
+            <div class="barra-acciones">
+              <span id="resumen-ultimo-curso-estado" class="insignia-estado insignia-borrador">
+                Borrador
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================== -->
+      <!-- SECCIÓN 2: LISTADO RESUMIDO DE CURSOS REGISTRADOS (RF-08 / soporte RF-09) -->
+      <!-- ====================================================================== -->
+      <section
+        id="seccion-listado-cursos"
+        class="tarjeta seccion-modulo"
+        data-turno="1"
+        data-rf="RF-08"
+        aria-labelledby="titulo-listado-cursos"
+      >
+        <div class="tarjeta-encabezado tarjeta-encabezado-compacto">
+          <div>
+            <h2 id="titulo-listado-cursos">Cursos registrados</h2>
+            <p>
+              Resumen de cursos creados en el sistema con su código único, información académica base y estado actual.
+            </p>
+          </div>
+          <span class="insignia-perfil">CU-04</span>
+        </div>
+
+        <div class="tarjeta-cuerpo">
+          <div id="alerta-listado-cursos" class="alerta" role="alert" aria-live="polite"></div>
+
+          <div class="barra-resultados-docentes barra-resultados-sin-borde">
+            <span id="texto-resumen-cursos" class="resumen-resultados-texto">
+              Cargando cursos registrados...
+            </span>
+            <button
+              type="button"
+              id="btn-recargar-cursos"
+              class="btn btn-secundario btn-tabla"
+            >
+              Actualizar listado
+            </button>
+          </div>
+
+          <div id="contenedor-tabla-cursos" data-slot="tabla-cursos">
+            <div id="envoltura-tabla-cursos" class="tabla-responsiva">
+              <table id="tabla-cursos" class="tabla-docentes tabla-cursos" aria-label="Listado resumido de cursos registrados">
+                <thead>
+                  <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Nombre del curso</th>
+                    <th scope="col">Modalidad</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Horas</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Condiciones</th>
+                  </tr>
+                </thead>
+                <tbody id="cuerpo-tabla-cursos"></tbody>
+              </table>
+            </div>
+
+            <div id="estado-vacio-cursos" class="estado-vacio-docentes oculto" aria-live="polite">
+              <p class="estado-vacio-titulo">Sin cursos registrados</p>
+              <p class="estado-vacio-texto">
+                Aún no existen cursos registrados. Utilice el formulario superior para registrar la información académica del primer curso en estado Borrador.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================== -->
+      <!-- SECCIÓN 3: CONDICIONES DE INSCRIPCIÓN Y EJECUCIÓN — TURNO 2 (STEVEN)   -->
+      <!-- Reservada para RF-09 (`PUT /api/cursos/:codigo/condiciones`)           -->
+      <!-- Escucha el evento global `window` -> `CustomEvent('sic:curso-creado')` -->
+      <!-- ====================================================================== -->
+      <section
+        id="seccion-condiciones-curso"
+        class="tarjeta seccion-modulo"
+        data-turno="2"
+        data-rf="RF-09"
+        aria-labelledby="titulo-condiciones-curso"
+      >
+        <div class="tarjeta-encabezado tarjeta-encabezado-compacto">
+          <div>
+            <h2 id="titulo-condiciones-curso">Condiciones de inscripción y ejecución</h2>
+            <p>
+              Configuración de cronología (inscripción y ejecución), cupos disponibles, costo o gratuidad y requisitos de ingreso.
+            </p>
+          </div>
+          <span class="insignia-perfil">RF-09</span>
+        </div>
+
+        <div class="tarjeta-cuerpo">
+          <div id="contenedor-condiciones-curso" class="contenedor-reservado" data-slot="form-condiciones-curso">
+            <strong>Sección reservada para Turno 2 (RF-09 — Configurar condiciones del curso):</strong>
+            aquí se integrará la selección de cursos registrados y el formulario de fechas de inscripción/ejecución, cupos, costo y requisitos conectado a
+            <code>PUT /api/cursos/:codigo/condiciones</code> y sincronizado automáticamente mediante el evento
+            <code>sic:curso-creado</code>.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="pie-institucional">
+      © 2026 CEPEIGE — Sistema de Inscripción a Cursos (SIC)
+    </footer>
+
+    <script src="/js/cursos.js" defer></script>
+  </body>
+</html>

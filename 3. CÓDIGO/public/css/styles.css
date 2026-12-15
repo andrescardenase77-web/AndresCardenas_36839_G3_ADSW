@@ -1337,3 +1337,58 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==============================================================================
+ * Gestión de Cursos — CU-04 / Sprint 3 (RF-08..RF-14 / RNF-01 / RNF-02 / RNF-20)
+ * ============================================================================== */
+.rejilla-formulario-curso {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.rejilla-formulario-curso .grupo-campo {
+  margin-bottom: 0;
+}
+
+.campo-textarea {
+  resize: vertical;
+  min-height: 88px;
+  line-height: 1.5;
+}
+
+.barra-resultados-sin-borde {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.celda-curso-nombre {
+  font-weight: 600;
+  color: var(--texto-principal);
+}
+
+.insignia-borrador {
+  background-color: var(--info-fondo);
+  color: var(--info-texto);
+  border: 1px solid rgba(2, 86, 159, 0.35);
+}
+
+.insignia-reprogramado {
+  background-color: var(--advertencia-fondo);
+  color: var(--advertencia-texto);
+  border: 1px solid var(--advertencia-borde);
+}
+
+.insignia-cancelado {
+  background-color: var(--error-fondo);
+  color: var(--error-texto);
+  border: 1px solid var(--error-borde);
+}
+
+@media (max-width: 720px) {
+  .rejilla-formulario-curso {
+    grid-template-columns: 1fr;
+  }
+}
+
