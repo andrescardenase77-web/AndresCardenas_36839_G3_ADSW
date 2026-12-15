@@ -6,7 +6,7 @@
 -- y cumplen FMT-02 (8-64 chars, mayúscula, minúscula, número y carácter especial).
 --
 -- Credenciales de prueba (solo entorno académico/desarrollo):
---   1. tics@cepeige.org         -> Tics#2026  (Jefe TICS)
+--   1. g3sicadsw@gmail.com      -> Tics#2026  (Jefe TICS)
 --   2. academica@cepeige.org    -> Acad#2026  (Jefa Académica)
 --   3. financiero@cepeige.org   -> Fina#2026  (Jefe Financiero)
 --   4. director@cepeige.org     -> Dire#2026  (Director)
