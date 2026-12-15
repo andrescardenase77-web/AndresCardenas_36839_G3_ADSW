@@ -138,3 +138,60 @@ CREATE INDEX IF NOT EXISTS idx_auditoria_usuario_fecha
 
 CREATE INDEX IF NOT EXISTS idx_auditoria_entidad_accion
     ON auditoria_eventos (entidad, accion);
+
+-- ------------------------------------------------------------------------------
+-- 7. Tabla: cursos (CU-04 - Sprint 3 Gestión de cursos, RF-08..RF-14, FMT-04)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS cursos (
+    codigo           VARCHAR(30) PRIMARY KEY,
+    nombre           VARCHAR(150) NOT NULL,
+    descripcion      TEXT NOT NULL,
+    contenido        TEXT NOT NULL,
+    horas_academicas INTEGER NOT NULL,
+    modalidad        VARCHAR(30) NOT NULL,
+    tipo             VARCHAR(60) NOT NULL,
+    estado           VARCHAR(20) NOT NULL DEFAULT 'Borrador',
+    gratuito         BOOLEAN NOT NULL DEFAULT FALSE,
+    creado_en        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    actualizado_en   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT chk_cursos_horas_positivas CHECK (horas_academicas > 0),
+    CONSTRAINT chk_cursos_modalidad CHECK (modalidad IN ('Presencial', 'Virtual', 'Híbrido')),
+    CONSTRAINT chk_cursos_estado CHECK (estado IN ('Borrador', 'Publicado', 'Reprogramado', 'Cancelado', 'Finalizado'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_cursos_estado
+    ON cursos (estado);
+
+CREATE INDEX IF NOT EXISTS idx_cursos_modalidad_tipo
+    ON cursos (modalidad, tipo);
+
+-- ------------------------------------------------------------------------------
+-- 8. Tabla: condiciones_curso (CU-04 - Sprint 3 RF-09 Condiciones de inscripción)
+-- Relación 1:0..1 con `cursos` (RNF-08, RNF-09, FMT-04)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS condiciones_curso (
+    id                      SERIAL PRIMARY KEY,
+    curso_codigo            VARCHAR(30) NOT NULL UNIQUE,
+    fecha_inicio_inscripcion DATE NOT NULL,
+    fecha_fin_inscripcion   DATE NOT NULL,
+    fecha_inicio_ejecucion  DATE NOT NULL,
+    fecha_fin_ejecucion     DATE NOT NULL,
+    cupos                   INTEGER NOT NULL,
+    costo                   NUMERIC(10, 2) NOT NULL,
+    requisitos              TEXT NOT NULL,
+    creado_en               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    actualizado_en          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_condiciones_curso
+        FOREIGN KEY (curso_codigo)
+        REFERENCES cursos (codigo)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_condiciones_cupos_positivos CHECK (cupos > 0),
+    CONSTRAINT chk_condiciones_costo_no_negativo CHECK (costo >= 0),
+    CONSTRAINT chk_condiciones_rango_inscripcion CHECK (fecha_inicio_inscripcion <= fecha_fin_inscripcion),
+    CONSTRAINT chk_condiciones_inscripcion_antes_ejecucion CHECK (fecha_fin_inscripcion < fecha_inicio_ejecucion),
+    CONSTRAINT chk_condiciones_rango_ejecucion CHECK (fecha_inicio_ejecucion <= fecha_fin_ejecucion)
+);
+

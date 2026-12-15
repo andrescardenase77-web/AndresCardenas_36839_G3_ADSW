@@ -8,6 +8,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
 const authRoutes = require('./src/modulos/autenticacion/rutas/auth.routes');
 const docentesRoutes = require('./src/modulos/docentes/rutas/docentes.routes');
+const cursosRoutes = require('./src/modulos/cursos/rutas/cursos.routes');
 const { verificarConexion } = require('./config/db');
 
 /**
@@ -15,8 +16,13 @@ const { verificarConexion } = require('./config/db');
  * @param {Object} [opciones]
  * @param {import('express').Router} [opciones.authRouter]
  * @param {import('express').Router} [opciones.docentesRouter]
+ * @param {import('express').Router} [opciones.cursosRouter]
  */
-function crearApp({ authRouter = authRoutes, docentesRouter = docentesRoutes } = {}) {
+function crearApp({
+  authRouter = authRoutes,
+  docentesRouter = docentesRoutes,
+  cursosRouter = cursosRoutes,
+} = {}) {
   const app = express();
 
   // Middlewares base
@@ -52,6 +58,9 @@ function crearApp({ authRouter = authRoutes, docentesRouter = docentesRoutes } =
 
   // Rutas del módulo de gestión de docentes (CU-03 — Sprint 2)
   app.use('/api/docentes', docentesRouter);
+
+  // Rutas del módulo de gestión de cursos (CU-04 — Sprint 3)
+  app.use('/api/cursos', cursosRouter);
 
   // Manejo de rutas API no encontradas
   app.use('/api', (_req, res) => {

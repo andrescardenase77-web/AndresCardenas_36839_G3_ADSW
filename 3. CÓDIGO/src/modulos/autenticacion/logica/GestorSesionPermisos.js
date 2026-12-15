@@ -46,7 +46,7 @@ const MATRIZ_PERMISOS_FMT01 = Object.freeze({
       modulo: 'cursos',
       titulo: 'Gestión de Cursos',
       descripcion: 'Planificar, publicar y administrar la oferta académica de cursos.',
-      ruta: '#modulo-cursos',
+      ruta: '/cursos.html',
       acciones: ['Ver', 'Crear', 'Modificar'],
     },
     {
