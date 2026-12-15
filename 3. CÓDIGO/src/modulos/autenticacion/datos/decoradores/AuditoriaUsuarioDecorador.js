@@ -189,72 +189,123 @@ class AuditoriaUsuarioDecorador extends RepositorioUsuarioDecorador {
   }
 
   /**
-   * Intercepta actualización de contraseña (exitosa o con error de almacenamiento)
-   * sin almacenar jamás contraseñas ni hashes (RNF-10, RNF-11, RNF-15).
+   * Intercepta actualización de contraseña (RF-05 y RF-27, exitosa o con error de almacenamiento)
+   * sin almacenar jamás contraseñas, hashes ni tokens en texto plano (RNF-10, RNF-11, RNF-14, RNF-15).
    */
   async actualizarContrasena(usuario, hash, opciones = {}) {
     const correo = typeof usuario === 'string' ? usuario : usuario.correo;
     const eraTemporal =
       typeof usuario === 'object' && usuario ? Boolean(usuario.contrasenaTemporal) : null;
     const promueveSesion = Boolean(opciones && opciones.sesionActualizacion);
+    const tokenInvalidar = opciones && opciones.tokenInvalidar ? opciones.tokenInvalidar : null;
+    const valorToken = tokenInvalidar
+      ? typeof tokenInvalidar === 'string'
+        ? tokenInvalidar
+        : tokenInvalidar.valor
+      : null;
+    const huellaToken = valorToken ? AuditoriaUsuarioDecorador.huellaToken(valorToken) : null;
 
     try {
       const actualizado = await super.actualizarContrasena(usuario, hash, opciones);
 
       if (actualizado) {
-        await this.registrarEventoAuditoria({
-          usuarioResponsable: correo,
-          accion: 'CAMBIO_CONTRASENA',
-          entidad: 'usuarios',
-          registroId: actualizado.correo,
-          valorAnterior: eraTemporal !== null ? { contrasenaTemporal: eraTemporal } : null,
-          valorNuevo: {
-            contrasenaTemporal: actualizado.contrasenaTemporal,
-            sesionHabilitada: promueveSesion,
-          },
-          resultado: 'Exito',
-          detalle: promueveSesion
-            ? 'Contraseña actualizada y sesión restringida promovida a acceso normal (credenciales omitidas por política RNF-15).'
-            : 'Contraseña actualizada de forma segura (credenciales omitidas por política RNF-15).',
-        });
+        if (huellaToken) {
+          await this.registrarEventoAuditoria({
+            usuarioResponsable: correo,
+            accion: 'RESTABLECER_CONTRASENA',
+            entidad: 'usuarios',
+            registroId: actualizado.correo,
+            valorAnterior: eraTemporal !== null ? { contrasenaTemporal: eraTemporal } : null,
+            valorNuevo: {
+              contrasenaTemporal: actualizado.contrasenaTemporal,
+              tokenHuella: huellaToken,
+            },
+            resultado: 'Exito',
+            detalle:
+              'Contraseña restablecida mediante token de recuperación de un solo uso (credenciales y token omitidos por RNF-14/RNF-15).',
+          });
+
+          await this.registrarEventoAuditoria({
+            usuarioResponsable: correo,
+            accion: 'INVALIDAR_TOKEN_RECUPERACION',
+            entidad: 'tokens_recuperacion',
+            registroId: huellaToken,
+            valorAnterior: { usado: false },
+            valorNuevo: { usado: true },
+            resultado: 'Exito',
+            detalle:
+              'Token de recuperación invalidado atómicamente tras restablecer la contraseña (valor protegido mediante huella SHA-256).',
+          });
+        } else {
+          await this.registrarEventoAuditoria({
+            usuarioResponsable: correo,
+            accion: 'CAMBIO_CONTRASENA',
+            entidad: 'usuarios',
+            registroId: actualizado.correo,
+            valorAnterior: eraTemporal !== null ? { contrasenaTemporal: eraTemporal } : null,
+            valorNuevo: {
+              contrasenaTemporal: actualizado.contrasenaTemporal,
+              sesionHabilitada: promueveSesion,
+            },
+            resultado: 'Exito',
+            detalle: promueveSesion
+              ? 'Contraseña actualizada y sesión restringida promovida a acceso normal (credenciales omitidas por política RNF-15).'
+              : 'Contraseña actualizada de forma segura (credenciales omitidas por política RNF-15).',
+          });
+        }
       }
 
       return actualizado;
     } catch (error) {
       await this.registrarEventoAuditoria({
         usuarioResponsable: correo || 'sistema',
-        accion: 'ERROR_CAMBIO_CONTRASENA',
+        accion: huellaToken ? 'ERROR_RESTABLECER_CONTRASENA' : 'ERROR_CAMBIO_CONTRASENA',
         entidad: 'usuarios',
         registroId: correo || null,
         valorAnterior: eraTemporal !== null ? { contrasenaTemporal: eraTemporal } : null,
-        valorNuevo: null,
+        valorNuevo: huellaToken ? { tokenHuella: huellaToken } : null,
         resultado: 'Error',
-        detalle:
-          'Fallo de almacenamiento al actualizar la contraseña; se conservó íntegramente el estado anterior (RNF-10).',
+        detalle: huellaToken
+          ? 'Fallo de almacenamiento al restablecer la contraseña; se revirtió la transacción conservando el estado anterior y el token vigente (RNF-10).'
+          : 'Fallo de almacenamiento al actualizar la contraseña; se conservó íntegramente el estado anterior (RNF-10).',
       });
       throw error;
     }
   }
 
   /**
-   * Intercepta guardado de token de recuperación sin almacenar el token en texto plano.
+   * Intercepta guardado de token de recuperación sin almacenar el token en texto plano (RNF-11 / RNF-14).
    */
   async guardarToken(token) {
-    const guardado = await super.guardarToken(token);
-    await this.registrarEventoAuditoria({
-      usuarioResponsable: guardado.usuarioCorreo,
-      accion: 'GENERAR_TOKEN_RECUPERACION',
-      entidad: 'tokens_recuperacion',
-      registroId: AuditoriaUsuarioDecorador.huellaToken(guardado.valor),
-      valorAnterior: null,
-      valorNuevo: {
-        fechaExpiracion: guardado.fechaExpiracion.toISOString(),
-        usado: guardado.usado,
-      },
-      resultado: 'Exito',
-      detalle: 'Token de recuperación emitido (valor protegido mediante huella SHA-256).',
-    });
-    return guardado;
+    try {
+      const guardado = await super.guardarToken(token);
+      await this.registrarEventoAuditoria({
+        usuarioResponsable: guardado.usuarioCorreo,
+        accion: 'GENERAR_TOKEN_RECUPERACION',
+        entidad: 'tokens_recuperacion',
+        registroId: AuditoriaUsuarioDecorador.huellaToken(guardado.valor),
+        valorAnterior: null,
+        valorNuevo: {
+          fechaExpiracion: guardado.fechaExpiracion.toISOString(),
+          usado: guardado.usado,
+        },
+        resultado: 'Exito',
+        detalle: 'Token de recuperación emitido (valor protegido mediante huella SHA-256).',
+      });
+      return guardado;
+    } catch (error) {
+      await this.registrarEventoAuditoria({
+        usuarioResponsable: token && token.usuarioCorreo ? token.usuarioCorreo : 'sistema',
+        accion: 'ERROR_GENERAR_TOKEN_RECUPERACION',
+        entidad: 'tokens_recuperacion',
+        registroId: token && token.valor ? AuditoriaUsuarioDecorador.huellaToken(token.valor) : null,
+        valorAnterior: null,
+        valorNuevo: null,
+        resultado: 'Error',
+        detalle: 'Fallo al persistir el token de recuperación en la base de datos.',
+      });
+      throw error;
+    }
   }
 
   /**

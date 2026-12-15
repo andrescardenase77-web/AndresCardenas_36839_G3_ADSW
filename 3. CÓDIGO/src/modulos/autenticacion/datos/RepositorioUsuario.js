@@ -49,8 +49,8 @@ class RepositorioUsuario {
 
   /**
    * Actualiza el hash de contraseña del usuario de forma atómica (RF-05 Turno 2 y RF-27 Turno 3).
-   * Cuando se provee `opciones.sesionActualizacion`, actualiza `usuarios` y promueve la sesión
-   * restringida a sesión normal dentro de una única transacción SQL (`BEGIN` / `COMMIT` / `ROLLBACK`)
+   * Cuando se provee `opciones.sesionActualizacion` o `opciones.tokenInvalidar`, ejecuta todas las
+   * escrituras dentro de una única transacción SQL (`BEGIN` / `COMMIT` / `ROLLBACK`)
    * para garantizar atomicidad (RNF-10 / CA-03).
    *
    * @param {Usuario|string} usuario Instancia de Usuario o correo
@@ -58,6 +58,7 @@ class RepositorioUsuario {
    * @param {Object} [opciones]
    * @param {boolean} [opciones.contrasenaTemporal=false]
    * @param {{ idSesion: string, permisos: Array<Object> }|null} [opciones.sesionActualizacion=null]
+   * @param {TokenRecuperacion|string|null} [opciones.tokenInvalidar=null]
    * @returns {Promise<Usuario|null>}
    */
   async actualizarContrasena(usuario, hash, opciones = {}) {
@@ -65,6 +66,12 @@ class RepositorioUsuario {
     const contrasenaTemporal =
       typeof opciones.contrasenaTemporal === 'boolean' ? opciones.contrasenaTemporal : false;
     const sesionActualizacion = opciones.sesionActualizacion || null;
+    const tokenInvalidar = opciones.tokenInvalidar || null;
+    const valorToken = tokenInvalidar
+      ? typeof tokenInvalidar === 'string'
+        ? tokenInvalidar
+        : tokenInvalidar.valor
+      : null;
 
     const sqlUsuario = `
       UPDATE usuarios
@@ -79,8 +86,8 @@ class RepositorioUsuario {
                 creado_en, actualizado_en
     `;
 
-    // Operación atómica compuesta (usuario + promoción de sesión restringida) usando transacción SQL
-    if (sesionActualizacion && typeof this.db.getClient === 'function') {
+    // Operación atómica compuesta (usuario + promoción de sesión y/o invalidación de token) con transacción SQL
+    if ((sesionActualizacion || valorToken) && typeof this.db.getClient === 'function') {
       const cliente = await this.db.getClient();
       try {
         await cliente.query('BEGIN');
@@ -96,20 +103,44 @@ class RepositorioUsuario {
           return null;
         }
 
-        const sqlSesion = `
-          UPDATE sesiones
-          SET restringida_cambio_password = FALSE,
-              permisos = $2::jsonb
-          WHERE id_sesion = $1
-            AND usuario_correo = $3
-            AND activa = TRUE
-          RETURNING id_sesion
-        `;
-        await cliente.query(sqlSesion, [
-          sesionActualizacion.idSesion,
-          JSON.stringify(sesionActualizacion.permisos || []),
-          correo,
-        ]);
+        if (sesionActualizacion) {
+          const sqlSesion = `
+            UPDATE sesiones
+            SET restringida_cambio_password = FALSE,
+                permisos = $2::jsonb
+            WHERE id_sesion = $1
+              AND usuario_correo = $3
+              AND activa = TRUE
+            RETURNING id_sesion
+          `;
+          await cliente.query(sqlSesion, [
+            sesionActualizacion.idSesion,
+            JSON.stringify(sesionActualizacion.permisos || []),
+            correo,
+          ]);
+        }
+
+        if (valorToken) {
+          const sqlToken = `
+            UPDATE tokens_recuperacion
+            SET usado = TRUE
+            WHERE valor = $1
+              AND usuario_correo = $2
+              AND usado = FALSE
+              AND fecha_expiracion >= NOW()
+            RETURNING valor
+          `;
+          const resultadoToken = await cliente.query(sqlToken, [valorToken, correo]);
+          if (!resultadoToken || resultadoToken.rowCount === 0) {
+            await cliente.query('ROLLBACK');
+            const errorToken = new Error(
+              'El token de recuperación ya fue utilizado o expiró durante la operación.'
+            );
+            errorToken.code = 'TOKEN_NO_DISPONIBLE';
+            errorToken.statusCode = 400;
+            throw errorToken;
+          }
+        }
 
         await cliente.query('COMMIT');
         return Usuario.desdeFilaBD(filaUsuario);
@@ -128,7 +159,11 @@ class RepositorioUsuario {
     }
 
     const resultado = await this.db.query(sqlUsuario, [hash, contrasenaTemporal, correo]);
-    return Usuario.desdeFilaBD(resultado.rows[0] || null);
+    const actualizado = Usuario.desdeFilaBD(resultado.rows[0] || null);
+    if (actualizado && valorToken) {
+      await this.invalidarToken(valorToken);
+    }
+    return actualizado;
   }
 
   /**

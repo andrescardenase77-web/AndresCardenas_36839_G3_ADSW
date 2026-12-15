@@ -1,0 +1,113 @@
+@startuml
+/'
+Archivo: seq_RF06_registrar_docente.puml
+Versión: v1.0 | Fecha: 2026-12-09 | Autor: Andrés Cárdenas (Equipo G3: Cárdenas, Bohórquez, Benalcázar)
+Trazabilidad: SCRUM-12 (SCRUM-39..SCRUM-42) -> RF-06 Registrar docente -> CU-03 -> Sprint 2 (Turno 4)
+Patrones aplicados:
+  - Fachada: GestionDocentesFachada (evolución de ControlDocente en CU03_GestionarDocentes.puml)
+  - Decorador: AuditoriaDocenteDecorador envuelve RepositorioDocente (RNF-11)
+Criterios cubiertos: CA-01, CA-02, CA-03, CA-04 | Normas: FMT-01, FMT-03, FMT-05, RNF-02, RNF-09, RNF-10, RNF-11
+'/
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Jefa Académica" as Actor
+boundary "PantallaGestionDocentes\n<<boundary>>" as Vista
+control "GestionDocentesFachada\n<<facade / ControlDocente>>" as Fachada
+participant "ValidadorDocente\n<<logic / FMT-03, FMT-05>>" as Validador
+participant "AuditoriaDocenteDecorador\n<<decorator / RNF-11>>" as Auditor
+database "RepositorioDocente\n<<repository>>" as Repo
+entity "Docente\n<<entity>>" as Docente
+
+Actor -> Vista : ingresa datos personales y profesionales\ny selecciona "Registrar docente"
+activate Vista
+Vista -> Vista : capturarDatosDocente()\n(validación preliminar FMT-03 / FMT-05)
+
+alt CA-02 (Cliente): Campos obligatorios faltantes o formato inválido
+    Vista -> Vista : mostrarResultado(erroresCampos)
+    Vista --> Actor : resalta campos con error\nconservando todos los datos válidos (RNF-02)
+else Datos capturados y enviados al servidor
+    Vista -> Fachada : POST /api/docentes (x-sesion-id)\nregistrarDocente(datos, responsable)
+    activate Fachada
+
+    note over Fachada
+      La ruta `/api/docentes` verifica previamente
+      sesión activa y perfil autorizado `Jefa Académica` (FMT-01).
+    end note
+
+    Fachada -> Validador : validarDatosRegistro(datos)
+    activate Validador
+    Validador -> Validador : validarIdentificacion(cédula módulo 10 / pasaporte 5-20),\nnombres, apellidos, correo minúsculas (FMT-03),\nteléfono opcional (7-15 dígitos +) y área
+    Validador --> Fachada : resultadoValidacion (datosNormalizados, erroresCampos)
+    deactivate Validador
+
+    alt CA-02 (Servidor): Datos obligatorios faltantes o formato inválido (FMT-03 / FMT-05)
+        Fachada --> Vista : 400 { exito: false, erroresCampos, mensaje }
+        Vista -> Vista : mostrarResultado(erroresCampos)
+        Vista --> Actor : muestra errores por campo\nconservando los datos válidos en pantalla (RNF-02)
+    else Datos válidos y normalizados
+        Fachada -> Auditor : buscarPorIdentificacion(numeroIdentificacion)
+        activate Auditor
+        Auditor -> Repo : buscarPorIdentificacion(numeroIdentificacion)
+        activate Repo
+        Repo --> Auditor : docenteExistente : Docente | null
+        deactivate Repo
+        Auditor --> Fachada : docenteExistente
+        deactivate Auditor
+
+        Fachada -> Auditor : existeCorreo(correoNormalizado)
+        activate Auditor
+        Auditor -> Repo : existeCorreo(correoNormalizado)
+        activate Repo
+        Repo --> Auditor : correoYaRegistrado : boolean
+        deactivate Repo
+        Auditor --> Fachada : correoYaRegistrado
+        deactivate Auditor
+
+        alt CA-03: Identificación y/o correo ya registrados en otro Docente (RNF-09)
+            Fachada -> Auditor : registrarEventoAuditoria(REGISTRO_DOCENTE_DUPLICADO)
+            activate Auditor
+            Auditor --> Fachada : evento registrado
+            deactivate Auditor
+            Fachada --> Vista : 409 { exito: false, codigo: *DUPLICADO, erroresCampos, mensaje }
+            Vista -> Vista : mostrarResultado(erroresCampos)
+            Vista --> Actor : informa duplicidad sin guardar registro\ny conserva los datos en el formulario (RNF-02)
+        else Identificación y correo únicos
+            create Docente
+            Fachada -> Docente : new Docente(datosNormalizados, estado="Activo")
+
+            Fachada -> Auditor : guardar(docente, { responsable })
+            activate Auditor
+            Auditor -> Repo : guardar(docente)
+            activate Repo
+            Repo -> Repo : BEGIN -> INSERT INTO docentes (estado='Activo')
+
+            alt CA-04: Error de almacenamiento en base de datos (RNF-10)
+                Repo -> Repo : ROLLBACK (sin registros incompletos)
+                Repo --x Auditor : Error de persistencia
+                deactivate Repo
+                Auditor -> Auditor : registrarEventoAuditoria(ERROR_CREAR_DOCENTE)
+                Auditor --x Fachada : Error
+                deactivate Auditor
+                Fachada --> Vista : 500 { exito: false, codigo: ERROR_REGISTRO_DOCENTE }
+                Vista -> Vista : mostrarResultado(mensajeError)
+                Vista --> Actor : informa fallo de almacenamiento\nconservando los datos ingresados (RNF-02 / RNF-10)
+            else CA-01: Registro persistido atómicamente con éxito
+                Repo -> Repo : COMMIT
+                Repo --> Auditor : docenteGuardado : Docente (estado="Activo")
+                Auditor -> Auditor : registrarEventoAuditoria(\nCREAR_DOCENTE, valorAnterior=null,\nvalorNuevo=docenteGuardado.aDTO())
+                Auditor --> Fachada : docenteGuardado
+                Fachada --> Vista : 201 { exito: true, codigo: DOCENTE_REGISTRADO,\ndocente: docenteGuardado.aDTO() }
+                Vista -> Vista : limpia formulario, muestra resumen\ny dispara evento "sic:docente-registrado"
+                Vista --> Actor : confirma registro exitoso en estado Activo
+            end
+        end
+    end
+    deactivate Fachada
+end
+
+deactivate Vista
+@enduml

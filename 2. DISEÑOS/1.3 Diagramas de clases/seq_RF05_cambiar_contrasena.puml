@@ -1,0 +1,178 @@
+@startuml
+/'
+Archivo: seq_RF05_cambiar_contrasena.puml
+Versión: v1.0 | Fecha: 2026-12-09 | Autor: Camila Salomé Bohórquez Alava (Equipo G3: Cárdenas, Bohórquez, Benalcázar)
+Trazabilidad: SCRUM-10 (SCRUM-31..SCRUM-34) -> RF-05 -> CU-01.2 Cambiar contraseña -> Sprint 1
+Patrones aplicados:
+  - Fachada: AutenticacionFachada (evolución de ControlAutenticacion en CU01_AccederSistema.puml)
+  - Decorador: AuditoriaUsuarioDecorador envuelve RepositorioUsuario (RNF-11, RNF-15)
+Criterios cubiertos: CA-01, CA-02, CA-03, RNF-02, RNF-10 (atomicidad), RNF-11, RNF-15, FMT-02
+'/
+
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Usuario autenticado\n(Jefe Académico, Jefe TICS,\nParticipante, Director)" as Actor
+boundary "PantallaCambioPassword\n<<boundary>>" as Vista
+control "AutenticacionFachada\n<<facade / control>>" as Fachada
+participant "ValidadorPoliticaContrasena\n<<logic / FMT-02>>" as Validador
+participant "ServicioHash\n<<logic / RNF-15>>" as Hash
+participant "GestorSesionPermisos\n<<logic / FMT-01>>" as Permisos
+participant "AuditoriaUsuarioDecorador\n<<decorator / RNF-11>>" as Auditor
+database "RepositorioUsuario\n<<repository>>" as Repo
+entity "Usuario\n<<entity>>" as Usuario
+entity "Sesion\n<<entity>>" as Sesion
+
+Actor -> Vista : ingresa contraseña actual,\nnueva contraseña y confirmación
+activate Vista
+Vista -> Vista : capturarContrasenas(actual, nueva, confirmacion)\ny valida reglas visuales FMT-02
+Vista -> Fachada : PUT /api/auth/cambiar-contrasena\ncambiarContrasena(correo, actual, nueva, confirmacion, { idSesion })
+activate Fachada
+
+Fachada -> Auditor : buscarSesionPorId(idSesion)
+activate Auditor
+Auditor -> Repo : buscarSesionPorId(idSesion)
+activate Repo
+Repo --> Auditor : sesion : Sesion | null
+deactivate Repo
+Auditor --> Fachada : sesion
+deactivate Auditor
+
+alt Sesión inexistente, expirada o no autorizada para el correo
+    Fachada -> Auditor : registrarEventoAuditoria(CAMBIO_CONTRASENA_FALLIDO)
+    activate Auditor
+    Auditor --> Fachada : evento registrado (sin credenciales)
+    deactivate Auditor
+    Fachada --> Vista : 401 / 403 { exito: false, mensaje }
+    Vista -> Vista : mostrarResultado(mensaje)
+    Vista --> Actor : redirige a inicio de sesión o informa falta de autorización
+else Sesión autenticada vigente (normal o restringida por clave temporal)
+    Fachada -> Validador : validarCamposCambio({ actual, nueva, confirmacion })
+    activate Validador
+    Validador -> Validador : validarPolitica(nueva)\n[FMT-02: 8-64, A-Z, a-z, 0-9, especial]
+    Validador -> Validador : validarConfirmacion(nueva, confirmacion)
+    Validador --> Fachada : resultadoValidacion
+    deactivate Validador
+
+    alt CA-02: Campos incompletos, incumplimiento FMT-02 o confirmación distinta
+        Fachada -> Auditor : registrarEventoAuditoria(CAMBIO_CONTRASENA_FALLIDO)
+        activate Auditor
+        Auditor --> Fachada : evento registrado (sin credenciales)
+        deactivate Auditor
+        Fachada --> Vista : 400 { exito: false, erroresCampos, mensaje }
+        Vista -> Vista : mostrarResultado(erroresCampos)
+        Vista --> Actor : muestra errores por campo sin códigos técnicos (RNF-02)\nsin modificar datos
+    else Política FMT-02 y confirmación válidas
+        Fachada -> Auditor : buscarPorCorreo(correoEfectivo)
+        activate Auditor
+        Auditor -> Repo : buscarPorCorreo(correoEfectivo)
+        activate Repo
+        Repo --> Auditor : usuario : Usuario | null
+        deactivate Repo
+        Auditor --> Fachada : usuario
+        deactivate Auditor
+
+        alt Usuario inexistente o estado != Activo
+            Fachada -> Auditor : registrarEventoAuditoria(CAMBIO_CONTRASENA_FALLIDO)
+            activate Auditor
+            Auditor --> Fachada : evento registrado
+            deactivate Auditor
+            Fachada --> Vista : 404 / 403 { exito: false, mensaje }
+            Vista --> Actor : informa cuenta no disponible
+        else Usuario activo encontrado
+            Fachada -> Hash : verificarContrasena(actual, usuario.contrasenaHash)
+            activate Hash
+            Hash --> Fachada : actualValida : boolean
+            deactivate Hash
+
+            alt CA-02: Contraseña actual incorrecta
+                Fachada -> Auditor : registrarEventoAuditoria(CAMBIO_CONTRASENA_FALLIDO)
+                activate Auditor
+                Auditor --> Fachada : evento registrado (sin credenciales)
+                deactivate Auditor
+                Fachada --> Vista : 401 { exito: false, erroresCampos: { contrasenaActual } }
+                Vista -> Vista : mostrarResultado(mensajeError)
+                Vista --> Actor : rechaza cambio sin modificar datos
+            else Contraseña actual verificada
+                Fachada -> Hash : verificarContrasena(nueva, usuario.contrasenaHash)
+                activate Hash
+                Hash --> Fachada : esIgualAVigente : boolean
+                deactivate Hash
+
+                alt CA-02: Nueva contraseña igual a la vigente
+                    Fachada -> Auditor : registrarEventoAuditoria(CAMBIO_CONTRASENA_FALLIDO)
+                    activate Auditor
+                    Auditor --> Fachada : evento registrado (sin credenciales)
+                    deactivate Auditor
+                    Fachada --> Vista : 400 { exito: false, erroresCampos: { nuevaContrasena } }
+                    Vista -> Vista : mostrarResultado(mensajeError)
+                    Vista --> Actor : exige contraseña diferente de la vigente\n(sin modificar datos)
+                else Nueva contraseña válida y diferente de la vigente
+                    Fachada -> Hash : generarHash(nueva)\n[scrypt + sal individual RNF-15]
+                    activate Hash
+                    Hash --> Fachada : nuevoHash : String
+                    deactivate Hash
+
+                    opt Sesión restringida por contraseña temporal (RF-04 / CA-04)
+                        Fachada -> Permisos : obtenerPermisosPorPerfil(usuario.perfil)
+                        activate Permisos
+                        Permisos --> Fachada : permisosNormales : Permiso[]
+                        deactivate Permisos
+                    end
+
+                    Fachada -> Auditor : actualizarContrasena(usuario, nuevoHash,\n{ contrasenaTemporal: false, sesionActualizacion })
+                    activate Auditor
+                    Auditor -> Repo : actualizarContrasena(usuario, nuevoHash, opciones)
+                    activate Repo
+                    note right of Repo
+                      Transacción SQL atómica (RNF-10):
+                      BEGIN
+                        UPDATE usuarios SET contrasena_hash,
+                          contrasena_temporal = FALSE,
+                          intentos_fallidos = 0, bloqueado_hasta = NULL
+                        [UPDATE sesiones SET restringida_cambio_password = FALSE,
+                          permisos = permisosNormales]
+                      COMMIT / ROLLBACK
+                    end note
+
+                    alt CA-03 / RNF-10: Error de almacenamiento
+                        Repo -> Repo : ROLLBACK (conserva contraseña y estado anterior)
+                        Repo --x Auditor : Error de persistencia
+                        deactivate Repo
+                        Auditor -> Auditor : registrarEventoAuditoria(\nERROR_CAMBIO_CONTRASENA, resultado: Error,\nsin contraseñas ni hashes)
+                        Auditor --x Fachada : Error
+                        deactivate Auditor
+                        Fachada --> Vista : 500 { exito: false, mensaje }
+                        Vista -> Vista : mostrarResultado(mensajeError)
+                        Vista --> Actor : informa fallo de almacenamiento\n(contraseña anterior permanece íntegra)
+                    else CA-01: Persistencia atómica exitosa
+                        Repo --> Usuario : actualiza hash y contrasenaTemporal = false
+                        Repo --> Sesion : promueve sesión restringida a normal (si aplica)
+                        Repo --> Auditor : usuarioActualizado : Usuario
+                        Auditor -> Auditor : registrarEventoAuditoria(\nCAMBIO_CONTRASENA, resultado: Exito,\nsin contraseñas ni hashes RNF-15)
+                        Auditor --> Fachada : usuarioActualizado
+
+                        Fachada -> Auditor : buscarSesionPorId(sesion.idSesion)
+                        activate Auditor
+                        Auditor -> Repo : buscarSesionPorId(sesion.idSesion)
+                        activate Repo
+                        Repo --> Auditor : sesionActualizada : Sesion
+                        deactivate Repo
+                        Auditor --> Fachada : sesionActualizada
+                        deactivate Auditor
+
+                        Fachada --> Vista : 200 { exito: true, usuario, sesion: sesionActualizada,\nredirigirA: "/panel.html" }
+                        Vista -> Vista : actualiza sessionStorage y mostrarResultado(exito)
+                        Vista --> Actor : confirma actualización de contraseña\n(y habilita acceso normal al panel si era temporal)
+                    end
+                end
+            end
+        end
+    end
+end
+
+deactivate Fachada
+deactivate Vista
+@enduml

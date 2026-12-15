@@ -7,14 +7,16 @@ const express = require('express');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
 const authRoutes = require('./src/modulos/autenticacion/rutas/auth.routes');
+const docentesRoutes = require('./src/modulos/docentes/rutas/docentes.routes');
 const { verificarConexion } = require('./config/db');
 
 /**
  * Construye la aplicación Express (exportable para pruebas de integración).
  * @param {Object} [opciones]
  * @param {import('express').Router} [opciones.authRouter]
+ * @param {import('express').Router} [opciones.docentesRouter]
  */
-function crearApp({ authRouter = authRoutes } = {}) {
+function crearApp({ authRouter = authRoutes, docentesRouter = docentesRoutes } = {}) {
   const app = express();
 
   // Middlewares base
@@ -48,8 +50,8 @@ function crearApp({ authRouter = authRoutes } = {}) {
   // Rutas del módulo de autenticación (CU-01)
   app.use('/api/auth', authRouter);
 
-  // Punto de montaje futuro para Sprint 2 (CU-03: Gestión de Docentes):
-  // app.use('/api/docentes', docentesRoutes);
+  // Rutas del módulo de gestión de docentes (CU-03 — Sprint 2)
+  app.use('/api/docentes', docentesRouter);
 
   // Manejo de rutas API no encontradas
   app.use('/api', (_req, res) => {
