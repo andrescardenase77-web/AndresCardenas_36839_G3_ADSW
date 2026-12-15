@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- SIC - Sistema de Inscripción a Cursos (CEPEIGE)
--- Datos semilla opcionales para pruebas de Sprint 1 (CU-01)
+-- Datos semilla opcionales e idempotentes para Sprint 1 (CU-01) y Sprint 2 (CU-03)
 -- Ejecutar DESPUÉS de `schema.sql` en Supabase / PostgreSQL.
 -- Todas las contraseñas están derivadas con `crypto.scrypt` + sal individual (RNF-15)
 -- y cumplen FMT-02 (8-64 chars, mayúscula, minúscula, número y carácter especial).
@@ -12,6 +12,11 @@
 --   4. director@cepeige.org     -> Dire#2026  (Director)
 --   5. participante@cepeige.org -> Part#2026  (Participante)
 --   6. temporal@cepeige.org     -> Temp#2026  (Participante - contrasena_temporal = TRUE, prueba CA-04)
+--
+-- Docentes de prueba (CU-03 / RF-33 — SCRUM-15 / SCRUM-53):
+--   1. 1710034065 (María Fernanda Paredes Villalba) -> Activo, solo asignación Finalizado (CA-01 y CA-03)
+--   2. 0926687856 (Carlos Andrés Mendoza Cruz)      -> Activo, asignaciones EnEjecucion y Programado (CA-02)
+--   3. 1713175071 (Sofía Elena Almeida Torres)      -> Activo, sin asignaciones (CA-01 / cancelación CA-03)
 -- ==============================================================================
 
 INSERT INTO usuarios (
@@ -79,3 +84,108 @@ VALUES
         TRUE
     )
 ON CONFLICT (correo) DO NOTHING;
+
+-- ------------------------------------------------------------------------------
+-- 2. Docentes de prueba (CU-03 - Sprint 2: RF-06, RF-07, RF-32 y RF-33)
+-- Cédulas ecuatorianas válidas (Módulo 10, FMT-05) y correos en minúsculas (FMT-03).
+-- Inserción idempotente (ON CONFLICT DO NOTHING).
+-- ------------------------------------------------------------------------------
+INSERT INTO docentes (
+    numero_identificacion,
+    tipo_identificacion,
+    nombres,
+    apellidos,
+    correo,
+    telefono,
+    area_conocimiento,
+    estado
+)
+VALUES
+    (
+        '1710034065',
+        'Cedula',
+        'María Fernanda',
+        'Paredes Villalba',
+        'maria.paredes@cepeige.org',
+        '+593991234567',
+        'Sistemas de Información Geográfica (SIG)',
+        'Activo'
+    ),
+    (
+        '0926687856',
+        'Cedula',
+        'Carlos Andrés',
+        'Mendoza Cruz',
+        'carlos.mendoza@cepeige.org',
+        '+593987654321',
+        'Cartografía Digital y Análisis Espacial',
+        'Activo'
+    ),
+    (
+        '1713175071',
+        'Cedula',
+        'Sofía Elena',
+        'Almeida Torres',
+        'sofia.almeida@cepeige.org',
+        '+593994567890',
+        'Teledetección y Gestión de Riesgos',
+        'Activo'
+    )
+ON CONFLICT DO NOTHING;
+
+-- ------------------------------------------------------------------------------
+-- 3. Asignaciones de docentes a cursos (CU-03 / RF-33 — CA-01, CA-02 y CA-03)
+-- Inserción idempotente (evita duplicados al reejecutar seed.sql en Supabase):
+--   - 1710034065: solo curso Finalizado -> habilitada para baja lógica (CA-01 / CA-03)
+--   - 0926687856: cursos EnEjecucion y Programado (+ 1 Finalizado) -> bloqueada (CA-02)
+--   - 1713175071: sin asignaciones -> habilitada para baja lógica o cancelación (CA-01 / CA-03)
+-- ------------------------------------------------------------------------------
+INSERT INTO asignaciones_docente (
+    docente_identificacion,
+    curso,
+    fecha_asignacion,
+    estado
+)
+SELECT
+    v.docente_identificacion,
+    v.curso,
+    v.fecha_asignacion,
+    v.estado
+FROM (
+    VALUES
+        (
+            '1710034065',
+            'Introducción a Sistemas de Información Geográfica (QGIS 2025)',
+            DATE '2025-05-12',
+            'Finalizado'
+        ),
+        (
+            '0926687856',
+            'SIG Avanzado para Gestión de Riesgos Territoriales',
+            DATE '2026-11-01',
+            'EnEjecucion'
+        ),
+        (
+            '0926687856',
+            'Cartografía Temática y Análisis Espacial 2027',
+            DATE '2027-01-15',
+            'Programado'
+        ),
+        (
+            '0926687856',
+            'Fundamentos de Geomática 2024',
+            DATE '2024-04-10',
+            'Finalizado'
+        )
+) AS v(docente_identificacion, curso, fecha_asignacion, estado)
+WHERE EXISTS (
+    SELECT 1
+    FROM docentes d
+    WHERE d.numero_identificacion = v.docente_identificacion
+)
+  AND NOT EXISTS (
+    SELECT 1
+    FROM asignaciones_docente a
+    WHERE a.docente_identificacion = v.docente_identificacion
+      AND a.curso = v.curso
+);

@@ -113,10 +113,12 @@ package "Módulo Gestión de Docentes (CU-03)" {
         }
 
         class RepositorioDocente <<Subsystem>> {
+            + buscarPorIdentificacion(id): Promise<Docente>
             + guardar(docente): Promise<Docente>
             + buscar(criterios): Promise<Docente[]>
             + actualizar(docente): Promise<Docente>
             + cambiarEstado(id, estado): Promise<Docente>
+            + consultarAsignacionesVigentes(id): Promise<AsignacionDocente[]>
         }
     }
 }

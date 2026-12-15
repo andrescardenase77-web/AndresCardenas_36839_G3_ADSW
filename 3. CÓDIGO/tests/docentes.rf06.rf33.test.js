@@ -14,6 +14,7 @@ const AsignacionDocente = require('../src/modulos/docentes/modelo/AsignacionDoce
 const ValidadorDocente = require('../src/modulos/docentes/logica/ValidadorDocente');
 const RepositorioDocente = require('../src/modulos/docentes/datos/RepositorioDocente');
 const AuditoriaDocenteDecorador = require('../src/modulos/docentes/datos/decoradores/AuditoriaDocenteDecorador');
+const MetricasConsultaDocenteDecorador = require('../src/modulos/docentes/datos/decoradores/MetricasConsultaDocenteDecorador');
 const GestionDocentesFachada = require('../src/modulos/docentes/fachada/GestionDocentesFachada');
 const { crearDocentesRouter } = require('../src/modulos/docentes/rutas/docentes.routes');
 
@@ -793,7 +794,325 @@ test('Integración HTTP Express: /docentes.html, POST /api/docentes (RF-06), DEL
     assert.equal(delRepRes.status, 409);
     const delRep = await delRepRes.json();
     assert.equal(delRep.mensaje, 'El docente ya fue eliminado lógicamente.');
+
+    // 9. SCRUM-52: DELETE con identificación vacía (/, /%20) -> 400; inexistente -> 404; sin sesión -> 401; Participante -> 403
+    const delSinIdRes = await fetch(`${baseUrl}/api/docentes/`, {
+      method: 'DELETE',
+      headers: headersAcad,
+    });
+    assert.equal(delSinIdRes.status, 400);
+    const delSinId = await delSinIdRes.json();
+    assert.equal(delSinId.codigo, 'IDENTIFICACION_REQUERIDA');
+
+    const delEspaciosRes = await fetch(`${baseUrl}/api/docentes/%20%20`, {
+      method: 'DELETE',
+      headers: headersAcad,
+    });
+    assert.equal(delEspaciosRes.status, 400);
+    const delEspacios = await delEspaciosRes.json();
+    assert.equal(delEspacios.codigo, 'IDENTIFICACION_REQUERIDA');
+
+    const delInexistenteRes = await fetch(`${baseUrl}/api/docentes/9999999999`, {
+      method: 'DELETE',
+      headers: headersAcad,
+    });
+    assert.equal(delInexistenteRes.status, 404);
+    const delInexistente = await delInexistenteRes.json();
+    assert.equal(delInexistente.codigo, 'DOCENTE_NO_ENCONTRADO');
+
+    const delSinSesionRes = await fetch(`${baseUrl}/api/docentes/0926687856`, {
+      method: 'DELETE',
+    });
+    assert.equal(delSinSesionRes.status, 401);
+
+    const delPerfilProhibidoRes = await fetch(`${baseUrl}/api/docentes/0926687856`, {
+      method: 'DELETE',
+      headers: { 'x-sesion-id': loginPart.sesion.idSesion },
+    });
+    assert.equal(delPerfilProhibidoRes.status, 403);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('SCRUM-52 (RF-33-2): Cadena apilada Metricas(Auditoria(Repo)) audita rechazos (404, 409 inactivo, 409 asignaciones) y valida DTOs', async () => {
+  const eventosAuditoria = [];
+  const registradorAuditoria = {
+    async registrar(evento) {
+      eventosAuditoria.push(evento);
+    },
+  };
+
+  const repoBase = new RepositorioDocenteMemoria(
+    [
+      {
+        tipoIdentificacion: 'Cedula',
+        numeroIdentificacion: '1710034065',
+        nombres: 'Laura',
+        apellidos: 'Benítez',
+        correo: 'laura.benitez@cepeige.org',
+        areaConocimiento: 'Cartografía',
+        estado: 'Inactivo',
+      },
+      {
+        tipoIdentificacion: 'Cedula',
+        numeroIdentificacion: '0926687856',
+        nombres: 'Marco',
+        apellidos: 'Silva',
+        correo: 'marco.silva@cepeige.org',
+        areaConocimiento: 'SIG',
+        estado: 'Activo',
+      },
+    ],
+    [
+      {
+        id: 11,
+        docenteIdentificacion: '0926687856',
+        curso: 'Análisis Geoespacial 2026',
+        fechaAsignacion: '2026-10-15',
+        estado: 'Programado',
+      },
+    ]
+  );
+
+  const repoApilado = new MetricasConsultaDocenteDecorador(
+    new AuditoriaDocenteDecorador(repoBase, registradorAuditoria)
+  );
+  const fachada = new GestionDocentesFachada({ repositorio: repoApilado });
+
+  // 1. Identificación vacía -> 400 sin auditar modificación
+  const resVacio = await fachada.eliminarDocente('   ', 'academica@cepeige.org');
+  assert.equal(resVacio.statusCode, 400);
+  assert.equal(resVacio.codigo, 'IDENTIFICACION_REQUERIDA');
+
+  // 2. Docente inexistente -> 404 + auditoría ELIMINACION_DOCENTE_NO_ENCONTRADO
+  const res404 = await fachada.eliminarDocente('0000000000', 'academica@cepeige.org');
+  assert.equal(res404.statusCode, 404);
+  assert.equal(res404.codigo, 'DOCENTE_NO_ENCONTRADO');
+  assert.ok(
+    eventosAuditoria.some(
+      (e) =>
+        e.accion === 'ELIMINACION_DOCENTE_NO_ENCONTRADO' &&
+        e.resultado === 'Fallido' &&
+        e.usuarioResponsable === 'academica@cepeige.org'
+    )
+  );
+
+  // 3. Docente ya inactivo -> 409 + auditoría ELIMINACION_DOCENTE_YA_INACTIVO
+  const resInactivo = await fachada.eliminarDocente('1710034065', 'academica@cepeige.org');
+  assert.equal(resInactivo.statusCode, 409);
+  assert.equal(resInactivo.codigo, 'DOCENTE_YA_INACTIVO');
+  assert.equal(resInactivo.mensaje, 'El docente ya fue eliminado lógicamente.');
+  assert.ok(
+    eventosAuditoria.some(
+      (e) =>
+        e.accion === 'ELIMINACION_DOCENTE_YA_INACTIVO' &&
+        e.resultado === 'Fallido' &&
+        e.usuarioResponsable === 'academica@cepeige.org'
+    )
+  );
+
+  // 4. Bloqueo por asignación vigente (Programado) -> 409 + listado DTO + auditoría Bloqueado
+  const resBloqueado = await fachada.eliminarDocente('0926687856', 'academica@cepeige.org');
+  assert.equal(resBloqueado.statusCode, 409);
+  assert.equal(resBloqueado.codigo, 'DOCENTE_CON_ASIGNACIONES_VIGENTES');
+  assert.equal(resBloqueado.asignacionesVigentes.length, 1);
+  assert.equal(resBloqueado.asignacionesVigentes[0].curso, 'Análisis Geoespacial 2026');
+  assert.equal(resBloqueado.asignacionesVigentes[0].estado, 'Programado');
+  assert.equal(resBloqueado.asignacionesVigentes[0].fechaAsignacion, '2026-10-15');
+  assert.ok(resBloqueado.mensaje.includes('Análisis Geoespacial 2026'));
+  assert.ok(
+    eventosAuditoria.some(
+      (e) =>
+        e.accion === 'ELIMINACION_DOCENTE_BLOQUEADA_ASIGNACIONES' &&
+        e.resultado === 'Bloqueado' &&
+        e.usuarioResponsable === 'academica@cepeige.org'
+    )
+  );
+
+  // Las métricas del decorador exterior también registraron las consultas previas
+  assert.equal(repoApilado.obtenerMetricasConsultas().totalConsultasDetalle, 3);
+});
+
+test('SCRUM-52 (RF-33-2): SQL de consultarAsignacionesVigentes, filtrado defensivo Finalizado y resiliencia ante errores de BD', async () => {
+  // 1. Verificar consulta SQL exacta en RepositorioDocente.consultarAsignacionesVigentes
+  let sqlCapturado = '';
+  let paramsCapturados = [];
+  const repoSQL = new RepositorioDocente({
+    async query(sql, params) {
+      sqlCapturado = sql;
+      paramsCapturados = params;
+      return {
+        rows: [
+          {
+            id: 5,
+            docente_identificacion: '1710034065',
+            curso: 'Teledetección Satelital',
+            fecha_asignacion: '2026-11-20',
+            estado: 'EnEjecucion',
+          },
+        ],
+      };
+    },
+  });
+
+  const vigentesSQL = await repoSQL.consultarAsignacionesVigentes('1710034065');
+  assert.ok(sqlCapturado.includes("estado IN ('EnEjecucion', 'Programado')"));
+  assert.deepEqual(paramsCapturados, ['1710034065']);
+  assert.equal(vigentesSQL.length, 1);
+  assert.equal(vigentesSQL[0].aDTO().curso, 'Teledetección Satelital');
+  assert.equal(vigentesSQL[0].aDTO().estado, 'EnEjecucion');
+  assert.equal(vigentesSQL[0].aDTO().fechaAsignacion, '2026-11-20');
+
+  // 2. AsignacionDocente tolera fecha inválida sin lanzar excepción en aDTO()
+  const asigFechaInvalida = new AsignacionDocente({
+    docenteIdentificacion: '1710034065',
+    curso: 'Curso Prueba',
+    fechaAsignacion: 'fecha-invalida',
+    estado: 'Finalizado',
+  });
+  assert.equal(asigFechaInvalida.aDTO().fechaAsignacion, null);
+  assert.equal(asigFechaInvalida.esVigente(), false);
+
+  // 3. Defensa en profundidad: si un repositorio devuelve asignaciones Finalizado, la fachada permite continuar
+  const eventos = [];
+  const docenteActivo = new Docente({
+    tipoIdentificacion: 'Cedula',
+    numeroIdentificacion: '1710034065',
+    nombres: 'Gabriel',
+    apellidos: 'Vargas',
+    correo: 'gabriel.vargas@cepeige.org',
+    areaConocimiento: 'Geomática',
+    estado: 'Activo',
+  });
+
+  const repoConFinalizado = {
+    async buscarPorIdentificacion() {
+      return new Docente({ ...docenteActivo });
+    },
+    async consultarAsignacionesVigentes() {
+      return [
+        {
+          id: 77,
+          docenteIdentificacion: '1710034065',
+          curso: 'Curso Concluido 2024',
+          fechaAsignacion: '2024-04-01',
+          estado: 'Finalizado',
+        },
+      ];
+    },
+    async cambiarEstado(_id, nuevoEstado) {
+      docenteActivo.estado = nuevoEstado;
+      return new Docente({ ...docenteActivo });
+    },
+  };
+
+  const fachadaDefensiva = new GestionDocentesFachada({
+    repositorio: new AuditoriaDocenteDecorador(repoConFinalizado, {
+      async registrar(ev) {
+        eventos.push(ev);
+      },
+    }),
+  });
+
+  const resPermite = await fachadaDefensiva.eliminarDocente('1710034065', 'academica@cepeige.org');
+  assert.equal(resPermite.exito, true);
+  assert.equal(resPermite.statusCode, 200);
+  assert.equal(resPermite.docente.estado, 'Inactivo');
+
+  // 4. Error de almacenamiento durante consultarAsignacionesVigentes -> 500, audita ERROR_ELIMINAR_DOCENTE y conserva Activo
+  const eventosError = [];
+  const repoFalloAsignaciones = {
+    async buscarPorIdentificacion() {
+      return new Docente({
+        tipoIdentificacion: 'Cedula',
+        numeroIdentificacion: '0926687856',
+        nombres: 'Nadia',
+        apellidos: 'Paz',
+        correo: 'nadia.paz@cepeige.org',
+        areaConocimiento: 'Climatología',
+        estado: 'Activo',
+      });
+    },
+    async consultarAsignacionesVigentes() {
+      throw new Error('Error de conexión con tabla asignaciones_docente');
+    },
+  };
+
+  const fachadaFallo = new GestionDocentesFachada({
+    repositorio: new MetricasConsultaDocenteDecorador(
+      new AuditoriaDocenteDecorador(repoFalloAsignaciones, {
+        async registrar(ev) {
+          eventosError.push(ev);
+        },
+      })
+    ),
+  });
+
+  const resErrorAsig = await fachadaFallo.eliminarDocente('0926687856', 'academica@cepeige.org');
+  assert.equal(resErrorAsig.exito, false);
+  assert.equal(resErrorAsig.statusCode, 500);
+  assert.equal(resErrorAsig.codigo, 'ERROR_ELIMINACION_DOCENTE');
+  assert.ok(
+    eventosError.some((e) => e.accion === 'ERROR_ELIMINAR_DOCENTE' && e.resultado === 'Error')
+  );
+});
+
+test('SCRUM-53 (RF-33-3): RepositorioDocente.cambiarEstado ejecuta exclusivamente UPDATE en transacción BEGIN/COMMIT (nunca DELETE físico)', async () => {
+  const sentencias = [];
+  const sqlsEjecutados = [];
+  let paramsUpdate = [];
+  let liberado = false;
+
+  const clienteBDMock = {
+    async getClient() {
+      return {
+        async query(sql, params = []) {
+          const cmd = sql.trim().split(/\s+/)[0].toUpperCase();
+          sentencias.push(cmd);
+          sqlsEjecutados.push(sql);
+          if (cmd === 'UPDATE') {
+            paramsUpdate = params;
+            return {
+              rows: [
+                {
+                  numero_identificacion: '1710034065',
+                  tipo_identificacion: 'Cedula',
+                  nombres: 'María Fernanda',
+                  apellidos: 'Paredes Villalba',
+                  correo: 'maria.paredes@cepeige.org',
+                  telefono: '+593991234567',
+                  area_conocimiento: 'Sistemas de Información Geográfica (SIG)',
+                  estado: 'Inactivo',
+                  creado_en: '2026-12-01T10:00:00.000Z',
+                  actualizado_en: '2026-12-15T08:00:00.000Z',
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() {
+          liberado = true;
+        },
+      };
+    },
+  };
+
+  const repo = new RepositorioDocente(clienteBDMock);
+  const inactivado = await repo.cambiarEstado('1710034065', 'Inactivo');
+
+  assert.deepEqual(sentencias, ['BEGIN', 'UPDATE', 'COMMIT']);
+  assert.equal(liberado, true);
+  assert.deepEqual(paramsUpdate, ['1710034065', 'Inactivo']);
+  assert.ok(
+    sqlsEjecutados.every((sql) => !/\bDELETE\b/i.test(sql)),
+    'Nunca debe ejecutar un DELETE físico sobre docentes ni asignaciones_docente'
+  );
+  assert.ok(sqlsEjecutados[1].includes('SET estado = $2'));
+  assert.ok(sqlsEjecutados[1].includes('actualizado_en = NOW()'));
+  assert.equal(inactivado.estado, 'Inactivo');
+  assert.equal(inactivado.nombres, 'María Fernanda');
+  assert.equal(inactivado.correo, 'maria.paredes@cepeige.org');
 });

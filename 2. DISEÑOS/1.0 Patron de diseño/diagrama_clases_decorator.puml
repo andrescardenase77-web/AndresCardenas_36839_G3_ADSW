@@ -88,6 +88,8 @@ package "Módulo Gestión de Docentes (CU-03)" {
         + buscarPorIdentificacion(id): Promise<Docente>
         + actualizar(docente, contexto): Promise<Docente>
         + cambiarEstado(id, estado, contexto): Promise<Docente>
+        + consultarAsignacionesVigentes(id): Promise<AsignacionDocente[]>
+        + consultarHistorialAsignaciones(id): Promise<AsignacionDocente[]>
     }
 
     class RepositorioDocente <<ConcreteComponent>> {
@@ -96,6 +98,8 @@ package "Módulo Gestión de Docentes (CU-03)" {
         + buscarPorIdentificacion(id): Promise<Docente>
         + actualizar(docente): Promise<Docente>
         + cambiarEstado(id, estado): Promise<Docente>
+        + consultarAsignacionesVigentes(id): Promise<AsignacionDocente[]>
+        + consultarHistorialAsignaciones(id): Promise<AsignacionDocente[]>
     }
 
     class RepositorioDocenteDecorador <<Decorator>> {
@@ -106,6 +110,9 @@ package "Módulo Gestión de Docentes (CU-03)" {
         + buscarPorIdentificacion(id): Promise<Docente>
         + actualizar(docente, contexto): Promise<Docente>
         + cambiarEstado(id, estado, contexto): Promise<Docente>
+        + consultarAsignacionesVigentes(id): Promise<AsignacionDocente[]>
+        + consultarHistorialAsignaciones(id): Promise<AsignacionDocente[]>
+        + registrarEventoAuditoria(evento): Promise<void>
     }
 
     class AuditoriaDocenteDecorador <<ConcreteDecorator>> {

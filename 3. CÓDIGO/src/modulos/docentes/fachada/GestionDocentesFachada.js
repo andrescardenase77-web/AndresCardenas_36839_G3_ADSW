@@ -18,6 +18,7 @@
  *      actualizarDocente (IMPLEMENTADO)
  */
 const Docente = require('../modelo/Docente');
+const AsignacionDocente = require('../modelo/AsignacionDocente');
 const ValidadorDocente = require('../logica/ValidadorDocente');
 const ValidadorCriteriosDocente = require('../logica/ValidadorCriteriosDocente');
 const DetectorCambiosDocente = require('../logica/DetectorCambiosDocente');
@@ -229,14 +230,40 @@ class GestionDocentesFachada {
       };
     }
 
-    // 1. Verificar existencia del docente
-    const docente = await this.repositorio.buscarPorIdentificacion(idLimpio);
-    if (!docente) {
+    // 1. Verificar existencia del docente (SCRUM-52)
+    let docenteEncontrado;
+    try {
+      docenteEncontrado = await this.repositorio.buscarPorIdentificacion(idLimpio);
+    } catch (_error) {
+      await this._auditar({
+        usuarioResponsable: responsableLimpio,
+        accion: 'ERROR_ELIMINAR_DOCENTE',
+        entidad: 'docentes',
+        registroId: idLimpio,
+        valorAnterior: null,
+        valorNuevo: null,
+        resultado: 'Error',
+        detalle:
+          'Error de almacenamiento al verificar la existencia del docente previo a la baja lógica (RNF-10).',
+      });
+
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_ELIMINACION_DOCENTE',
+        mensaje:
+          'No fue posible consultar la información del docente debido a un error de almacenamiento. No se modificó ningún dato; intente nuevamente.',
+      };
+    }
+
+    if (!docenteEncontrado) {
       await this._auditar({
         usuarioResponsable: responsableLimpio,
         accion: 'ELIMINACION_DOCENTE_NO_ENCONTRADO',
         entidad: 'docentes',
         registroId: idLimpio,
+        valorAnterior: null,
+        valorNuevo: null,
         resultado: 'Fallido',
         detalle: 'Intento de baja lógica sobre una identificación de docente inexistente.',
       });
@@ -248,6 +275,10 @@ class GestionDocentesFachada {
         mensaje: 'No se encontró ningún docente registrado con la identificación proporcionada.',
       };
     }
+
+    const docente =
+      docenteEncontrado instanceof Docente ? docenteEncontrado : new Docente(docenteEncontrado);
+    const docenteDTO = docente.aDTO();
 
     // 2. Verificar que el docente esté en estado Activo (SCRUM-52 / CA-03)
     if (!docente.estaActivo()) {
@@ -267,24 +298,64 @@ class GestionDocentesFachada {
         statusCode: 409,
         codigo: 'DOCENTE_YA_INACTIVO',
         mensaje: 'El docente ya fue eliminado lógicamente.',
-        docente: docente.aDTO(),
+        docente: docenteDTO,
       };
     }
 
     // 3. Consultar asignaciones vigentes (`EnEjecucion` o `Programado`) (SCRUM-52 / CA-02)
-    const asignacionesVigentes = await this.repositorio.consultarAsignacionesVigentes(
-      docente.numeroIdentificacion
-    );
-
-    if (Array.isArray(asignacionesVigentes) && asignacionesVigentes.length > 0) {
-      const asignacionesDTO = asignacionesVigentes.map((a) =>
-        typeof a.aDTO === 'function' ? a.aDTO() : a
+    let asignacionesConsultadas;
+    try {
+      asignacionesConsultadas = await this.repositorio.consultarAsignacionesVigentes(
+        docente.numeroIdentificacion
       );
+    } catch (_error) {
+      await this._auditar({
+        usuarioResponsable: responsableLimpio,
+        accion: 'ERROR_ELIMINAR_DOCENTE',
+        entidad: 'docentes',
+        registroId: docente.numeroIdentificacion,
+        valorAnterior: docenteDTO,
+        valorNuevo: null,
+        resultado: 'Error',
+        detalle:
+          'Error de almacenamiento al consultar las asignaciones vigentes del docente; conserva estado Activo (RNF-10).',
+      });
+
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_ELIMINACION_DOCENTE',
+        mensaje:
+          'No fue posible verificar las asignaciones vigentes del docente debido a un error de almacenamiento. El docente conserva su estado Activo; intente nuevamente.',
+      };
+    }
+
+    // Defensa en profundidad: filtrar estrictamente asignaciones con estado `EnEjecucion` o `Programado`
+    const asignacionesVigentes = (Array.isArray(asignacionesConsultadas)
+      ? asignacionesConsultadas
+      : []
+    )
+      .map((a) => {
+        if (a instanceof AsignacionDocente) {
+          return a;
+        }
+        if (a && a.docenteIdentificacion === undefined && a.docente_identificacion !== undefined) {
+          return AsignacionDocente.desdeFilaBD(a);
+        }
+        return new AsignacionDocente(a || {});
+      })
+      .filter((a) => a && a.esVigente());
+
+    if (asignacionesVigentes.length > 0) {
+      const asignacionesDTO = asignacionesVigentes.map((a) => a.aDTO());
       const listadoCursos = asignacionesDTO
         .map((a) => `"${a.curso}" (${a.etiquetaEstado || a.estado})`)
         .join(', ');
 
-      const mensajeBloqueo = `No es posible eliminar al docente porque mantiene asignaciones vigentes en los siguientes cursos: ${listadoCursos}.`;
+      const mensajeBloqueo =
+        asignacionesDTO.length === 1
+          ? `No es posible eliminar al docente porque mantiene una asignación vigente en el curso: ${listadoCursos}.`
+          : `No es posible eliminar al docente porque mantiene asignaciones vigentes en los siguientes cursos: ${listadoCursos}.`;
 
       await this._auditar({
         usuarioResponsable: responsableLimpio,
@@ -303,7 +374,7 @@ class GestionDocentesFachada {
         codigo: 'DOCENTE_CON_ASIGNACIONES_VIGENTES',
         mensaje: mensajeBloqueo,
         asignacionesVigentes: asignacionesDTO,
-        docente: docente.aDTO(),
+        docente: docenteDTO,
       };
     }
 
@@ -314,7 +385,7 @@ class GestionDocentesFachada {
         'Inactivo',
         {
           responsable: responsableLimpio,
-          valorAnterior: docente.aDTO(),
+          valorAnterior: docenteDTO,
         }
       );
 
@@ -334,7 +405,10 @@ class GestionDocentesFachada {
         codigo: 'DOCENTE_ELIMINADO',
         mensaje:
           'El docente fue dado de baja lógicamente (estado Inactivo). Sus datos e historial de asignaciones se conservaron íntegros y queda excluido de nuevas asignaciones.',
-        docente: docenteInactivado.aDTO(),
+        docente:
+          typeof docenteInactivado.aDTO === 'function'
+            ? docenteInactivado.aDTO()
+            : docenteInactivado,
       };
     } catch (_error) {
       // CA-04 / RNF-10: Ante error de almacenamiento, conservar íntegramente el estado Activo

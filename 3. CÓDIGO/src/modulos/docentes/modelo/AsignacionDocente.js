@@ -26,7 +26,16 @@ class AsignacionDocente {
     this.docenteIdentificacion =
       typeof docenteIdentificacion === 'string' ? docenteIdentificacion.trim() : '';
     this.curso = typeof curso === 'string' ? curso.trim() : '';
-    this.fechaAsignacion = fechaAsignacion ? new Date(fechaAsignacion) : null;
+    if (fechaAsignacion instanceof Date) {
+      this.fechaAsignacion = Number.isNaN(fechaAsignacion.getTime())
+        ? null
+        : new Date(fechaAsignacion.getTime());
+    } else if (typeof fechaAsignacion === 'string' && fechaAsignacion.trim().length > 0) {
+      const fechaParseada = new Date(fechaAsignacion.trim());
+      this.fechaAsignacion = Number.isNaN(fechaParseada.getTime()) ? null : fechaParseada;
+    } else {
+      this.fechaAsignacion = null;
+    }
     this.estado = typeof estado === 'string' ? estado.trim() : '';
   }
 

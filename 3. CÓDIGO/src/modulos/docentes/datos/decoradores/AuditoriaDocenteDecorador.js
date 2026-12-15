@@ -197,14 +197,19 @@ class AuditoriaDocenteDecorador extends RepositorioDocenteDecorador {
       ? AuditoriaDocenteDecorador.serializarDocente(contextoAuditoria.valorAnterior)
       : null;
 
-    if (!valorAnterior && identificacion) {
-      const docentePrevio = await super.buscarPorIdentificacion(identificacion);
-      valorAnterior = AuditoriaDocenteDecorador.serializarDocente(docentePrevio);
-    }
-
     try {
+      if (!valorAnterior && identificacion) {
+        const docentePrevio = await super.buscarPorIdentificacion(identificacion);
+        valorAnterior = AuditoriaDocenteDecorador.serializarDocente(docentePrevio);
+      }
+
       const docenteActualizado = await super.cambiarEstado(identificacion, estado);
       if (docenteActualizado) {
+        const nombreDocente =
+          typeof docenteActualizado.nombreCompleto === 'function'
+            ? docenteActualizado.nombreCompleto()
+            : `${docenteActualizado.nombres || ''} ${docenteActualizado.apellidos || ''}`.trim();
+
         await this.registrarEventoAuditoria({
           usuarioResponsable: responsable,
           accion: esBajaLogica ? 'ELIMINAR_DOCENTE_LOGICO' : 'CAMBIAR_ESTADO_DOCENTE',
@@ -214,7 +219,7 @@ class AuditoriaDocenteDecorador extends RepositorioDocenteDecorador {
           valorNuevo: AuditoriaDocenteDecorador.serializarDocente(docenteActualizado),
           resultado: 'Exito',
           detalle: esBajaLogica
-            ? `Baja lógica aplicada al docente ${docenteActualizado.nombreCompleto()} (${docenteActualizado.numeroIdentificacion}): estado cambiado a Inactivo conservando datos e historial.`
+            ? `Baja lógica aplicada al docente ${nombreDocente} (${docenteActualizado.numeroIdentificacion}): estado cambiado a Inactivo conservando datos e historial.`
             : `Estado del docente ${docenteActualizado.numeroIdentificacion} cambiado a ${docenteActualizado.estado}.`,
         });
       }

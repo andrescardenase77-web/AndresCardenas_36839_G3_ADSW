@@ -86,6 +86,14 @@ function crearDocentesRouter(
       }
 
       const { sesion } = resultadoSesion;
+      if (sesion.activa === false) {
+        return res.status(401).json({
+          exito: false,
+          codigo: 'SESION_INVALIDA',
+          mensaje: 'Su sesión no es válida o ha expirado. Inicie sesión nuevamente.',
+        });
+      }
+
       if (sesion.restringidaCambioPassword) {
         return res.status(403).json({
           exito: false,
@@ -179,8 +187,22 @@ function crearDocentesRouter(
   });
 
   /**
+   * DELETE /api/docentes — Validación defensiva de identificación vacía (SCRUM-52 / RF-33-2).
+   * Comunica exclusivamente con `GestionDocentesFachada.eliminarDocente('', responsable)`.
+   */
+  router.delete('/', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.eliminarDocente('', req.responsable);
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 400).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  /**
    * DELETE /api/docentes/:identificacion — RF-33 Eliminar docente (baja lógica)
-   * (Turno 4: Andrés Cárdenas — SCRUM-15)
+   * (Turno 4 / Cierre SCRUM-15: Andrés Cárdenas — SCRUM-52, SCRUM-53)
    * Comunica exclusivamente con `GestionDocentesFachada.eliminarDocente(identificacion, responsable)`.
    */
   router.delete('/:identificacion', async (req, res, next) => {
