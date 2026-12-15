@@ -48,19 +48,25 @@ class RepositorioUsuario {
   }
 
   /**
-   * Actualiza el hash de contraseña del usuario (contrato listo para Turno 2 RF-05 y Turno 3 RF-27).
+   * Actualiza el hash de contraseña del usuario de forma atómica (RF-05 Turno 2 y RF-27 Turno 3).
+   * Cuando se provee `opciones.sesionActualizacion`, actualiza `usuarios` y promueve la sesión
+   * restringida a sesión normal dentro de una única transacción SQL (`BEGIN` / `COMMIT` / `ROLLBACK`)
+   * para garantizar atomicidad (RNF-10 / CA-03).
+   *
    * @param {Usuario|string} usuario Instancia de Usuario o correo
    * @param {string} hash Hash derivado criptográficamente (RNF-15)
    * @param {Object} [opciones]
    * @param {boolean} [opciones.contrasenaTemporal=false]
+   * @param {{ idSesion: string, permisos: Array<Object> }|null} [opciones.sesionActualizacion=null]
    * @returns {Promise<Usuario|null>}
    */
   async actualizarContrasena(usuario, hash, opciones = {}) {
     const correo = typeof usuario === 'string' ? usuario.trim().toLowerCase() : usuario.correo;
     const contrasenaTemporal =
       typeof opciones.contrasenaTemporal === 'boolean' ? opciones.contrasenaTemporal : false;
+    const sesionActualizacion = opciones.sesionActualizacion || null;
 
-    const sql = `
+    const sqlUsuario = `
       UPDATE usuarios
       SET contrasena_hash = $1,
           contrasena_temporal = $2,
@@ -72,7 +78,56 @@ class RepositorioUsuario {
                 intentos_fallidos, bloqueado_hasta, contrasena_temporal,
                 creado_en, actualizado_en
     `;
-    const resultado = await this.db.query(sql, [hash, contrasenaTemporal, correo]);
+
+    // Operación atómica compuesta (usuario + promoción de sesión restringida) usando transacción SQL
+    if (sesionActualizacion && typeof this.db.getClient === 'function') {
+      const cliente = await this.db.getClient();
+      try {
+        await cliente.query('BEGIN');
+
+        const resultadoUsuario = await cliente.query(sqlUsuario, [
+          hash,
+          contrasenaTemporal,
+          correo,
+        ]);
+        const filaUsuario = resultadoUsuario.rows[0] || null;
+        if (!filaUsuario) {
+          await cliente.query('ROLLBACK');
+          return null;
+        }
+
+        const sqlSesion = `
+          UPDATE sesiones
+          SET restringida_cambio_password = FALSE,
+              permisos = $2::jsonb
+          WHERE id_sesion = $1
+            AND usuario_correo = $3
+            AND activa = TRUE
+          RETURNING id_sesion
+        `;
+        await cliente.query(sqlSesion, [
+          sesionActualizacion.idSesion,
+          JSON.stringify(sesionActualizacion.permisos || []),
+          correo,
+        ]);
+
+        await cliente.query('COMMIT');
+        return Usuario.desdeFilaBD(filaUsuario);
+      } catch (error) {
+        try {
+          await cliente.query('ROLLBACK');
+        } catch (_rollbackError) {
+          // El error original de almacenamiento se propaga al invocador
+        }
+        throw error;
+      } finally {
+        if (typeof cliente.release === 'function') {
+          cliente.release();
+        }
+      }
+    }
+
+    const resultado = await this.db.query(sqlUsuario, [hash, contrasenaTemporal, correo]);
     return Usuario.desdeFilaBD(resultado.rows[0] || null);
   }
 
@@ -171,6 +226,25 @@ class RepositorioUsuario {
       LIMIT 1
     `;
     const resultado = await this.db.query(sql, [idSesion]);
+    return Sesion.desdeFilaBD(resultado.rows[0] || null);
+  }
+
+  /**
+   * Consulta la sesión activa más reciente asociada a un correo electrónico.
+   * @param {string} correo
+   * @returns {Promise<Sesion|null>}
+   */
+  async buscarSesionActivaPorCorreo(correo) {
+    const correoNormalizado = String(correo || '').trim().toLowerCase();
+    const sql = `
+      SELECT id_sesion, usuario_correo, perfil, permisos,
+             restringida_cambio_password, fecha_inicio, activa
+      FROM sesiones
+      WHERE usuario_correo = $1 AND activa = TRUE
+      ORDER BY fecha_inicio DESC
+      LIMIT 1
+    `;
+    const resultado = await this.db.query(sql, [correoNormalizado]);
     return Sesion.desdeFilaBD(resultado.rows[0] || null);
   }
 
