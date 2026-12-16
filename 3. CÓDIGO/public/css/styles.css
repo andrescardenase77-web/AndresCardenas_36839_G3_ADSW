@@ -1386,6 +1386,57 @@ a:focus-visible {
   border: 1px solid var(--error-borde);
 }
 
+/* Condiciones de inscripción y ejecución — RF-09 (Turno 2 / RNF-20) */
+.campo-costo-con-insignia {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.campo-costo-con-insignia .campo-texto {
+  flex: 1 1 180px;
+}
+
+.resumen-curso-activo {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radio-md);
+  background-color: var(--fondo-secundario);
+  border: 1px solid var(--borde-suave);
+  border-left: 4px solid var(--azul-inicio);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.resumen-condiciones-celda {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 210px;
+}
+
+.resumen-condiciones-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.resumen-condiciones-cupos {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--azul-inicio);
+}
+
+.resumen-condiciones-fechas {
+  font-size: 0.75rem;
+  color: var(--texto-secundario);
+  white-space: nowrap;
+}
+
 @media (max-width: 720px) {
   .rejilla-formulario-curso {
     grid-template-columns: 1fr;

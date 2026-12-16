@@ -277,6 +277,7 @@
                     <th scope="col">Horas</th>
                     <th scope="col">Estado</th>
                     <th scope="col">Condiciones</th>
+                    <th scope="col">Acciones</th>
                   </tr>
                 </thead>
                 <tbody id="cuerpo-tabla-cursos"></tbody>
@@ -316,11 +317,207 @@
         </div>
 
         <div class="tarjeta-cuerpo">
-          <div id="contenedor-condiciones-curso" class="contenedor-reservado" data-slot="form-condiciones-curso">
-            <strong>Sección reservada para Turno 2 (RF-09 — Configurar condiciones del curso):</strong>
-            aquí se integrará la selección de cursos registrados y el formulario de fechas de inscripción/ejecución, cupos, costo y requisitos conectado a
-            <code>PUT /api/cursos/:codigo/condiciones</code> y sincronizado automáticamente mediante el evento
-            <code>sic:curso-creado</code>.
+          <div id="contenedor-condiciones-curso" data-slot="form-condiciones-curso">
+            <div id="alerta-condiciones-curso" class="alerta" role="alert" aria-live="polite"></div>
+
+            <form id="form-condiciones-curso" novalidate>
+              <div class="rejilla-formulario-curso">
+                <div class="grupo-campo campo-ancho-completo">
+                  <label for="cond-curso-codigo" class="etiqueta-campo">
+                    Curso a configurar<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="cond-curso-codigo"
+                    name="cursoCodigo"
+                    class="campo-texto"
+                    required
+                  >
+                    <option value="">Seleccione un curso registrado...</option>
+                  </select>
+                  <span class="texto-ayuda">
+                    El selector se actualiza automáticamente al cargar cursos o registrar un nuevo curso (RF-08). También puede usar el botón «Configurar condiciones» en el listado superior.
+                  </span>
+                  <span id="error-cond-cursoCodigo" class="error-campo" role="alert"></span>
+                </div>
+
+                <div
+                  id="resumen-curso-seleccionado"
+                  class="resumen-curso-activo campo-ancho-completo oculto"
+                  aria-live="polite"
+                >
+                  <div class="resumen-reciente-datos">
+                    <span id="resumen-curso-sel-titulo" class="resumen-reciente-titulo"></span>
+                    <span id="resumen-curso-sel-meta" class="resumen-reciente-meta"></span>
+                  </div>
+                  <span id="resumen-curso-sel-estado" class="insignia-estado insignia-borrador">
+                    Borrador
+                  </span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="cond-fecha-inicio-inscripcion" class="etiqueta-campo">
+                    Fecha inicial de inscripción<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    id="cond-fecha-inicio-inscripcion"
+                    name="fechaInicioInscripcion"
+                    class="campo-texto"
+                    required
+                  />
+                  <span class="texto-ayuda">
+                    Inicio del periodo habilitado para inscripciones.
+                  </span>
+                  <span id="error-cond-fechaInicioInscripcion" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="cond-fecha-fin-inscripcion" class="etiqueta-campo">
+                    Fecha final de inscripción<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    id="cond-fecha-fin-inscripcion"
+                    name="fechaFinInscripcion"
+                    class="campo-texto"
+                    required
+                  />
+                  <span class="texto-ayuda">
+                    Debe ser igual o posterior al inicio de inscripción y terminar antes del inicio del curso.
+                  </span>
+                  <span id="error-cond-fechaFinInscripcion" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="cond-fecha-inicio-ejecucion" class="etiqueta-campo">
+                    Fecha inicial de ejecución<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    id="cond-fecha-inicio-ejecucion"
+                    name="fechaInicioEjecucion"
+                    class="campo-texto"
+                    required
+                  />
+                  <span class="texto-ayuda">
+                    Debe ser estrictamente posterior al fin del periodo de inscripción.
+                  </span>
+                  <span id="error-cond-fechaInicioEjecucion" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="cond-fecha-fin-ejecucion" class="etiqueta-campo">
+                    Fecha final de ejecución<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    id="cond-fecha-fin-ejecucion"
+                    name="fechaFinEjecucion"
+                    class="campo-texto"
+                    required
+                  />
+                  <span class="texto-ayuda">
+                    Debe ser igual o posterior a la fecha inicial de ejecución.
+                  </span>
+                  <span id="error-cond-fechaFinEjecucion" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="cond-cupos" class="etiqueta-campo">
+                    Número de cupos disponibles<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    id="cond-cupos"
+                    name="cupos"
+                    class="campo-texto"
+                    min="1"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="Ej.: 30"
+                    required
+                  />
+                  <span class="texto-ayuda">
+                    Debe ser un número entero mayor que cero.
+                  </span>
+                  <span id="error-cond-cupos" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo">
+                  <label for="cond-costo" class="etiqueta-campo">
+                    Costo del curso (USD)<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <div class="campo-costo-con-insignia">
+                    <input
+                      type="number"
+                      id="cond-costo"
+                      name="costo"
+                      class="campo-texto"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                      placeholder="Ej.: 0.00 o 120.00"
+                      required
+                    />
+                    <span
+                      id="insignia-gratuidad-curso"
+                      class="insignia-estado insignia-inactivo oculto"
+                      aria-live="polite"
+                    >
+                      Curso gratuito
+                    </span>
+                  </div>
+                  <span class="texto-ayuda">
+                    Ingrese <strong>0</strong> si el curso es gratuito (se marcará automáticamente como <strong>Curso gratuito</strong>). Máximo 2 decimales.
+                  </span>
+                  <span id="error-cond-costo" class="error-campo" role="alert"></span>
+                </div>
+
+                <div class="grupo-campo campo-ancho-completo">
+                  <label for="cond-requisitos" class="etiqueta-campo">
+                    Requisitos de participación<span class="obligatorio" aria-hidden="true">*</span>
+                  </label>
+                  <textarea
+                    id="cond-requisitos"
+                    name="requisitos"
+                    class="campo-texto campo-textarea"
+                    rows="3"
+                    maxlength="3000"
+                    placeholder="Indique los conocimientos previos, titulación o documentación requerida para participar en el curso..."
+                    required
+                  ></textarea>
+                  <span class="texto-ayuda">
+                    Describa claramente las condiciones de ingreso exigidas a los participantes.
+                  </span>
+                  <span id="error-cond-requisitos" class="error-campo" role="alert"></span>
+                </div>
+              </div>
+
+              <div class="acciones-formulario">
+                <button type="button" id="btn-limpiar-condiciones" class="btn btn-secundario">
+                  Limpiar condiciones
+                </button>
+                <button type="submit" id="btn-guardar-condiciones" class="btn btn-primario">
+                  Guardar condiciones
+                </button>
+              </div>
+            </form>
+
+            <div
+              id="resumen-condiciones-guardadas"
+              class="tarjeta-resumen-reciente oculto"
+              aria-live="polite"
+            >
+              <div class="resumen-reciente-datos">
+                <span class="resumen-reciente-titulo" id="resumen-condiciones-titulo"></span>
+                <span class="resumen-reciente-meta" id="resumen-condiciones-meta"></span>
+              </div>
+              <div class="barra-acciones">
+                <span id="resumen-condiciones-insignia" class="insignia-estado insignia-activo">
+                  Gratuito
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </section>

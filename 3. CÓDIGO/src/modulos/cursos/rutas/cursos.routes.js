@@ -7,9 +7,8 @@
  *  - GET  /api/cursos/catalogos            -> Catálogos vigentes de modalidad y tipo (Turno 1: Camila Bohórquez — RNF-18)
  *  - GET  /api/cursos                      -> Listado de cursos registrados (Turno 1: Camila Bohórquez — RF-08 / soporte RF-09)
  *  - POST /api/cursos                      -> RF-08 Registrar información académica del curso (Turno 1: Camila Bohórquez — SCRUM-16)
- *
- * Endpoints reservados para próximos turnos:
- *  - PUT  /api/cursos/:codigo/condiciones  -> RF-09 Configurar condiciones de inscripción y ejecución (Turno 2: Steven Benalcázar)
+ *  - GET  /api/cursos/:codigo              -> Consulta de curso por código único con sus condiciones (soporte RF-09)
+ *  - PUT  /api/cursos/:codigo/condiciones  -> RF-09 Configurar condiciones de inscripción y ejecución (Turno 2: Steven Benalcázar — SCRUM-17)
  */
 const express = require('express');
 const GestionCursosFachada = require('../fachada/GestionCursosFachada');
@@ -168,14 +167,41 @@ function crearCursosRouter(
     }
   });
 
-  // ============================================================================
-  // ESPACIO RESERVADO PARA TURNO 2 (STEVEN BENALCÁZAR — RF-09)
-  // PUT /api/cursos/:codigo/condiciones -> fachadaInstancia.configurarCondiciones(
-  //   req.params.codigo,
-  //   req.body || {},
-  //   req.responsable
-  // )
-  // ============================================================================
+  /**
+   * GET /api/cursos/:codigo — Recupera un curso específico junto con sus condiciones configuradas.
+   * Comunica exclusivamente con `GestionCursosFachada.obtenerCursoPorCodigo(codigo, responsable)`.
+   */
+  router.get('/:codigo', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.obtenerCursoPorCodigo(
+        req.params.codigo,
+        req.responsable
+      );
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  /**
+   * PUT /api/cursos/:codigo/condiciones — RF-09 Configurar condiciones de inscripción y ejecución
+   * (Turno 2: Steven Daniel Benalcázar Paspuel — SCRUM-17 / SCRUM-60 / SCRUM-61)
+   * Comunica exclusivamente con `GestionCursosFachada.configurarCondiciones(codigo, condiciones, responsable)`.
+   */
+  router.put('/:codigo/condiciones', async (req, res, next) => {
+    try {
+      const resultado = await fachadaInstancia.configurarCondiciones(
+        req.params.codigo,
+        req.body || {},
+        req.responsable
+      );
+      const { statusCode, ...cuerpo } = resultado;
+      return res.status(statusCode || 200).json(cuerpo);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   return router;
 }

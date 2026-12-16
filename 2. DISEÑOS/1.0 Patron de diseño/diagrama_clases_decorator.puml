@@ -1,7 +1,7 @@
 @startuml
 /'
 Archivo: diagrama_clases_decorator.puml
-Versión: v1.1 (Sintetizado) | Fecha: 2026-12-09 | Equipo G3: Cárdenas, Bohórquez, Benalcázar
+Versión: v1.2 (Sprint 3 — CU-04) | Fecha: 2026-12-16 | Equipo G3: Cárdenas, Bohórquez, Benalcázar
 Sistema: SIC (Sistema de Inscripción a Cursos — CEPEIGE)
 Patrón de diseño: Decorator (Estructural GoF)
 '/
@@ -131,6 +131,46 @@ package "Módulo Gestión de Docentes (CU-03)" {
 }
 
 ' ============================================================================
+' MÓDULO GESTIÓN DE CURSOS (CU-04)
+' ============================================================================
+package "Módulo Gestión de Cursos (CU-04)" {
+
+    class GestionCursosFachada <<Client>>
+
+    interface IRepositorioCurso <<Component>> {
+        + guardar(curso, contexto): Promise<Curso>
+        + buscarPorCodigo(codigo): Promise<Curso>
+        + listarCursos(filtros): Promise<Curso[]>
+        + guardarCondicion(codigoCurso, condicion, esGratuito, contexto): Promise<Object>
+        + registrarEventoAuditoria(evento): Promise<void>
+    }
+
+    class RepositorioCurso <<ConcreteComponent>> {
+        + guardar(curso): Promise<Curso>
+        + buscarPorCodigo(codigo): Promise<Curso>
+        + listarCursos(filtros): Promise<Curso[]>
+        + guardarCondicion(codigoCurso, condicion, esGratuito): Promise<Object>
+    }
+
+    class RepositorioCursoDecorador <<Decorator>> {
+        # repositorio: IRepositorioCurso
+        + constructor(repositorioEnvuelto: IRepositorioCurso)
+        + guardar(curso, contexto): Promise<Curso>
+        + buscarPorCodigo(codigo): Promise<Curso>
+        + listarCursos(filtros): Promise<Curso[]>
+        + guardarCondicion(codigoCurso, condicion, esGratuito, contexto): Promise<Object>
+        + registrarEventoAuditoria(evento): Promise<void>
+    }
+
+    class AuditoriaCursoDecorador <<ConcreteDecorator>> {
+        + registrarEventoAuditoria(evento): Promise<void>
+        + {static} serializar(entidad): Object
+        + guardar(curso, contexto): Promise<Curso>
+        + guardarCondicion(codigoCurso, condicion, esGratuito, contexto): Promise<Object>
+    }
+}
+
+' ============================================================================
 ' RELACIONES
 ' ============================================================================
 AutenticacionFachada --> IRepositorioUsuario : usa
@@ -145,6 +185,12 @@ RepositorioDocenteDecorador ..|> IRepositorioDocente
 RepositorioDocenteDecorador "1" o--> "1" IRepositorioDocente : envuelve
 AuditoriaDocenteDecorador --|> RepositorioDocenteDecorador
 MetricasConsultaDocenteDecorador --|> RepositorioDocenteDecorador
+
+GestionCursosFachada --> IRepositorioCurso : usa
+RepositorioCurso ..|> IRepositorioCurso
+RepositorioCursoDecorador ..|> IRepositorioCurso
+RepositorioCursoDecorador "1" o--> "1" IRepositorioCurso : envuelve
+AuditoriaCursoDecorador --|> RepositorioCursoDecorador
 
 note bottom of MetricasConsultaDocenteDecorador
   Apilamiento dinámico en ejecución:

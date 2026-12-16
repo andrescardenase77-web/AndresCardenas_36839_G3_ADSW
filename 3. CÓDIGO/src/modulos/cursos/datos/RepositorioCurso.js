@@ -7,10 +7,10 @@
  * Contrato compartido para Sprint 3 (CU-04):
  *  - Turno 1 (Camila Bohórquez — SCRUM-16 / RF-08):
  *      guardar(curso), buscarPorCodigo(codigo), listarCursos(filtros)
- *  - Turno 2 (Steven Benalcázar — RF-09):
- *      guardarCondicion(codigoCurso, condicion, esGratuito) (implementación base transaccional lista)
+ *  - Turno 2 (Steven Benalcázar — SCRUM-17 / RF-09 / SCRUM-61):
+ *      guardarCondicion(codigoCurso, condicion, esGratuito) (persistencia atómica transaccional)
  *
- * Trazabilidad: RF-08 (SCRUM-57), RF-09 | RNF-08, RNF-09, RNF-10, FMT-04
+ * Trazabilidad: RF-08 (SCRUM-57), RF-09 (SCRUM-61) | RNF-08, RNF-09, RNF-10, FMT-04
  */
 const crypto = require('crypto');
 const db = require('../../../../config/db');
@@ -220,16 +220,18 @@ class RepositorioCurso {
   }
 
   /**
-   * Contrato transaccional preparado para Turno 2 (Steven Benalcázar — RF-09).
-   * Inserta o actualiza las condiciones de inscripción/ejecución del curso (`condiciones_curso`)
-   * y sincroniza la bandera `gratuito` en `cursos` de forma atómica (RNF-10).
+   * RF-09 / SCRUM-61 — Persistencia atómica en una sola transacción PostgreSQL (`BEGIN`/`COMMIT`/`ROLLBACK`, RNF-10).
+   * Inserta o actualiza (`ON CONFLICT (curso_codigo) DO UPDATE`) el registro en `condiciones_curso`
+   * y sincroniza `cursos.gratuito` + `cursos.actualizado_en = NOW()` en la misma transacción.
+   * Ante cualquier fallo de almacenamiento ejecuta `ROLLBACK`, conservando el estado anterior
+   * sin crear condiciones huérfanas ni dejar `gratuito` desincronizado (RNF-08, CA-03).
    *
    * @param {string} codigoCurso Código único del curso existente
    * @param {CondicionCurso|Object} condicion Condiciones validadas del curso
-   * @param {boolean} [esGratuito=false] Indica si el curso tiene costo 0
+   * @param {boolean} [esGratuito] Indica si el curso tiene costo 0 (si se omite, se deriva de `condicion.esGratuito()`)
    * @returns {Promise<{ curso: Curso, condicion: CondicionCurso }|null>}
    */
-  async guardarCondicion(codigoCurso, condicion, esGratuito = false) {
+  async guardarCondicion(codigoCurso, condicion, esGratuito) {
     const codigoLimpio = String(codigoCurso || '').trim();
     if (!codigoLimpio) {
       return null;
@@ -239,6 +241,9 @@ class RepositorioCurso {
       condicion instanceof CondicionCurso
         ? condicion
         : new CondicionCurso({ ...condicion, cursoCodigo: codigoLimpio });
+
+    const gratuitoFinal =
+      typeof esGratuito === 'boolean' ? esGratuito : entidadCondicion.esGratuito();
 
     const sqlUpsertCondicion = `
       INSERT INTO condiciones_curso (
@@ -286,7 +291,7 @@ class RepositorioCurso {
     return this._ejecutarEnTransaccion(async (ejecutor) => {
       const resCurso = await ejecutor.query(sqlActualizarCurso, [
         codigoLimpio,
-        Boolean(esGratuito),
+        gratuitoFinal,
       ]);
       if (!resCurso.rows || resCurso.rows.length === 0) {
         return null;

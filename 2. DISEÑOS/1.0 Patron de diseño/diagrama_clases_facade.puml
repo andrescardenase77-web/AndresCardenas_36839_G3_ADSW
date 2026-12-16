@@ -1,7 +1,7 @@
 @startuml
 /'
 Archivo: diagrama_clases_facade.puml
-Versión: v1.1 (Sintetizado) | Fecha: 2026-12-09 | Equipo G3: Cárdenas, Bohórquez, Benalcázar
+Versión: v1.2 (Sprint 3 — CU-04) | Fecha: 2026-12-16 | Equipo G3: Cárdenas, Bohórquez, Benalcázar
 Sistema: SIC (Sistema de Inscripción a Cursos — CEPEIGE)
 Patrón de diseño: Facade (Estructural GoF)
 '/
@@ -124,6 +124,43 @@ package "Módulo Gestión de Docentes (CU-03)" {
 }
 
 ' ============================================================================
+' MÓDULO GESTIÓN DE CURSOS (CU-04)
+' ============================================================================
+package "Módulo Gestión de Cursos (CU-04)" {
+
+    class "cursos.routes" as CursosRoutes <<Client>>
+
+    class GestionCursosFachada <<Facade>> {
+        + obtenerCatalogos(): Object
+        + registrarInformacionAcademica(datos, responsable): Promise<Object>
+        + listarCursos(filtros, responsable): Promise<Object>
+        + obtenerCursoPorCodigo(codigo, responsable): Promise<Object>
+        + validarCronologia(fechas): Object
+        + configurarCondiciones(codigoCurso, condiciones, responsable): Promise<Object>
+    }
+
+    package "Subsistemas de Cursos" {
+        class ValidadorCurso <<Subsystem>> {
+            + obtenerCatalogos(): Object
+            + validarInformacionAcademica(datos): Object
+        }
+
+        class ValidadorCondicionesCurso <<Subsystem>> {
+            + validarCronologia(fechas): Object
+            + validarEstadoParaConfiguracionInicial(estado): Object
+            + validarCondiciones(condiciones): Object
+        }
+
+        class RepositorioCurso <<Subsystem>> {
+            + guardar(curso): Promise<Curso>
+            + buscarPorCodigo(codigo): Promise<Curso>
+            + listarCursos(filtros): Promise<Curso[]>
+            + guardarCondicion(codigoCurso, condicion, esGratuito): Promise<Object>
+        }
+    }
+}
+
+' ============================================================================
 ' RELACIONES — AUTENTICACIÓN
 ' ============================================================================
 AuthRoutes --> AutenticacionFachada : único punto de entrada
@@ -146,5 +183,15 @@ GestionDocentesFachada o--> ValidadorDocente
 GestionDocentesFachada o--> ValidadorCriteriosDocente
 GestionDocentesFachada o--> DetectorCambiosDocente
 GestionDocentesFachada o--> RepositorioDocente : vía decoradores\n(métricas y auditoría)
+
+' ============================================================================
+' RELACIONES — GESTIÓN DE CURSOS
+' ============================================================================
+CursosRoutes --> GestionCursosFachada : único punto de entrada
+CursosRoutes --> AutenticacionFachada : valida sesión (FMT-01)
+
+GestionCursosFachada o--> ValidadorCurso
+GestionCursosFachada o--> ValidadorCondicionesCurso
+GestionCursosFachada o--> RepositorioCurso : vía decorador\nde auditoría
 
 @enduml

@@ -4,18 +4,21 @@
  * Evolución arquitectónica de `ControlCurso` (`sic-modelado/CU04_GestionarCursos.puml`),
  * coordinando:
  *  - ValidadorCurso (catálogos vigentes RNF-18 / FMT-04 y reglas académicas)
+ *  - ValidadorCondicionesCurso (cronología, cupos, costo/gratuidad y requisitos — RNF-18)
  *  - RepositorioCurso envuelto por `AuditoriaCursoDecorador` (RNF-10 / RNF-11)
  *
  * Responsabilidades por turno (Sprint 3 — CU-04):
  *  - Turno 1 (Camila Bohórquez — SCRUM-16 / RF-08):
  *      registrarInformacionAcademica, listarCursos, obtenerCatalogos, obtenerCursoPorCodigo (IMPLEMENTADO)
- *  - Turno 2 (Steven Benalcázar — RF-09):
- *      configurarCondiciones (contrato preparado)
+ *  - Turno 2 (Steven Benalcázar — SCRUM-17 / RF-09):
+ *      configurarCondiciones, validarCronologia (IMPLEMENTADO)
  *  - Turnos siguientes (RF-10..RF-14):
  *      asignarDocente, actualizarInformacionAcademica, actualizarCondiciones, reasignarDocente, reprogramarCurso
  */
 const Curso = require('../modelo/Curso');
+const CondicionCurso = require('../modelo/CondicionCurso');
 const ValidadorCurso = require('../logica/ValidadorCurso');
+const ValidadorCondicionesCurso = require('../logica/ValidadorCondicionesCurso');
 const RepositorioCurso = require('../datos/RepositorioCurso');
 const AuditoriaCursoDecorador = require('../datos/decoradores/AuditoriaCursoDecorador');
 
@@ -27,16 +30,19 @@ class GestionCursosFachada {
    * @param {Object} [dependencias]
    * @param {Object} [dependencias.repositorio]
    * @param {ValidadorCurso} [dependencias.validador]
+   * @param {ValidadorCondicionesCurso} [dependencias.validadorCondiciones]
    * @param {() => string} [dependencias.generadorCodigo]
    */
   constructor({
     repositorio = null,
     validador = new ValidadorCurso(),
+    validadorCondiciones = new ValidadorCondicionesCurso(),
     generadorCodigo = () => RepositorioCurso.generarCodigoCurso(),
   } = {}) {
     this.repositorio =
       repositorio || new AuditoriaCursoDecorador(new RepositorioCurso());
     this.validador = validador;
+    this.validadorCondiciones = validadorCondiciones;
     this.generadorCodigo = generadorCodigo;
   }
 
@@ -251,28 +257,186 @@ class GestionCursosFachada {
   }
 
   // ============================================================================
-  // CONTRATO PREPARADO PARA TURNO 2 (STEVEN BENALCÁZAR — RF-09)
+  // TURNO 2 (STEVEN BENALCÁZAR — SCRUM-17 / RF-09: CONFIGURAR CONDICIONES)
   // ============================================================================
 
   /**
-   * RF-09 / CU-04.2 — Configurar condiciones de inscripción y ejecución del curso.
-   * Contrato reservado para el Turno 2 (Steven Benalcázar).
-   * Consumirá `this.validador.validarCondiciones(condiciones)` y
-   * `this.repositorio.guardarCondicion(codigoCurso, condicion, esGratuito, { responsable })`.
+   * Delega la validación cronológica al subsistema `ValidadorCondicionesCurso`
+   * (alineado con `ControlCurso.validarCronologia(fechas)` en `CU04_GestionarCursos.puml`).
    *
-   * @param {string} _codigoCurso
-   * @param {Object} _condiciones
-   * @param {string} [_responsable='sistema']
+   * @param {Object} fechas
+   * @returns {Object}
+   */
+  validarCronologia(fechas) {
+    return this.validadorCondiciones.validarCronologia(fechas);
+  }
+
+  /**
+   * RF-09 / CU-04.2 — Configurar condiciones de inscripción y ejecución del curso
+   * (Turno 2: Steven Daniel Benalcázar Paspuel — SCRUM-17, SCRUM-60, SCRUM-61).
+   *
+   * Verifica existencia del curso (`404`) y estado permitido (`Borrador` según FMT-04; `409` en
+   * `Cancelado`, `Finalizado` u otros estados no iniciales), valida cronología estricta, cupos > 0,
+   * costo >= 0 (derivando automáticamente `gratuito = true` si `costo === 0`) y requisitos obligatorios,
+   * persiste atómicamente en `condiciones_curso` + `cursos.gratuito` (RNF-10) y audita vía
+   * `AuditoriaCursoDecorador` con `valor_anterior` y `valor_nuevo` (RNF-11).
+   *
+   * @param {string} codigoCurso
+   * @param {Object} condiciones
+   * @param {string} [responsable='sistema']
    * @returns {Promise<Object>}
    */
-  async configurarCondiciones(_codigoCurso, _condiciones, _responsable = 'sistema') {
-    return {
-      exito: false,
-      statusCode: 501,
-      codigo: 'RF09_PENDIENTE_TURNO_2',
-      mensaje:
-        'La configuración de condiciones de inscripción y ejecución (RF-09) está reservada para el Turno 2 del Sprint 3.',
+  async configurarCondiciones(codigoCurso, condiciones, responsable = 'sistema') {
+    const responsableLimpio =
+      typeof responsable === 'string' && responsable.trim().length > 0
+        ? responsable.trim().toLowerCase()
+        : 'sistema';
+
+    const codigoLimpio = typeof codigoCurso === 'string' ? codigoCurso.trim() : '';
+    if (!codigoLimpio) {
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: 'CODIGO_CURSO_REQUERIDO',
+        mensaje: 'Debe seleccionar el curso al cual desea configurar las condiciones de inscripción.',
+        erroresCampos: {
+          cursoCodigo: 'Seleccione un curso registrado.',
+        },
+      };
+    }
+
+    // 1. Verificar existencia del curso (404 si no existe)
+    let cursoExistente;
+    try {
+      cursoExistente = await this.repositorio.buscarPorCodigo(codigoLimpio);
+    } catch (_error) {
+      await this._auditar({
+        usuarioResponsable: responsableLimpio,
+        accion: 'ERROR_CONFIGURAR_CONDICIONES_CURSO',
+        entidad: 'condiciones_curso',
+        registroId: codigoLimpio,
+        valorAnterior: null,
+        valorNuevo: null,
+        resultado: 'Error',
+        detalle: 'Error de almacenamiento al consultar el curso antes de configurar condiciones.',
+      });
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_CONFIGURAR_CONDICIONES',
+        mensaje:
+          'No fue posible consultar el curso debido a un error de almacenamiento. Intente nuevamente.',
+      };
+    }
+
+    if (!cursoExistente) {
+      return {
+        exito: false,
+        statusCode: 404,
+        codigo: 'CURSO_NO_ENCONTRADO',
+        mensaje: 'No se encontró ningún curso registrado con el código proporcionado.',
+      };
+    }
+
+    // 2. Verificar que el curso se encuentre en un estado permitido (Borrador; 409 en Cancelado/Finalizado)
+    const estadoValidacion = this.validadorCondiciones.validarEstadoParaConfiguracionInicial(
+      cursoExistente.estado
+    );
+    if (!estadoValidacion.permitido) {
+      return {
+        exito: false,
+        statusCode: 409,
+        codigo: 'ESTADO_CURSO_NO_PERMITE_CONDICIONES',
+        mensaje: estadoValidacion.mensaje,
+      };
+    }
+
+    // 3. Validar cronología estricta, cupos > 0, costo >= 0 y requisitos obligatorios (CA-02)
+    const validacion = this.validadorCondiciones.validarCondiciones(condiciones);
+    if (!validacion.valido) {
+      return {
+        exito: false,
+        statusCode: 400,
+        codigo: validacion.codigo,
+        mensaje: validacion.mensajeGeneral,
+        erroresCampos: validacion.erroresCampos,
+      };
+    }
+
+    const norm = validacion.datosNormalizados;
+    const esGratuito = Boolean(norm.esGratuito);
+
+    const nuevaCondicion = new CondicionCurso({
+      cursoCodigo: cursoExistente.codigo,
+      fechaInicioInscripcion: norm.fechaInicioInscripcion,
+      fechaFinInscripcion: norm.fechaFinInscripcion,
+      fechaInicioEjecucion: norm.fechaInicioEjecucion,
+      fechaFinEjecucion: norm.fechaFinEjecucion,
+      cupos: norm.cupos,
+      costo: norm.costo,
+      requisitos: norm.requisitos,
+    });
+
+    const valorAnterior = {
+      codigo: cursoExistente.codigo,
+      gratuito: Boolean(cursoExistente.gratuito),
+      condicion: cursoExistente.condicion
+        ? typeof cursoExistente.condicion.aDTO === 'function'
+          ? cursoExistente.condicion.aDTO()
+          : { ...cursoExistente.condicion }
+        : null,
     };
+
+    // 4. Persistencia atómica (RNF-10) + auditoría transparente vía AuditoriaCursoDecorador (RNF-11)
+    try {
+      const resultadoGuardado = await this.repositorio.guardarCondicion(
+        cursoExistente.codigo,
+        nuevaCondicion,
+        esGratuito,
+        {
+          responsable: responsableLimpio,
+          valorAnterior,
+        }
+      );
+
+      if (!resultadoGuardado) {
+        return {
+          exito: false,
+          statusCode: 404,
+          codigo: 'CURSO_NO_ENCONTRADO',
+          mensaje: 'No se encontró ningún curso registrado con el código proporcionado.',
+        };
+      }
+
+      const cursoDTO =
+        typeof resultadoGuardado.curso.aDTO === 'function'
+          ? resultadoGuardado.curso.aDTO()
+          : resultadoGuardado.curso;
+      const condicionDTO =
+        typeof resultadoGuardado.condicion.aDTO === 'function'
+          ? resultadoGuardado.condicion.aDTO()
+          : resultadoGuardado.condicion;
+
+      return {
+        exito: true,
+        statusCode: 200,
+        codigo: 'CONDICIONES_CONFIGURADAS',
+        mensaje: cursoDTO.gratuito
+          ? `Condiciones configuradas correctamente para el curso ${cursoDTO.codigo}. El curso fue marcado automáticamente como Gratuito.`
+          : `Condiciones configuradas correctamente para el curso ${cursoDTO.codigo} con un costo de $${Number(condicionDTO.costo).toFixed(2)} USD.`,
+        curso: cursoDTO,
+        condicion: condicionDTO,
+      };
+    } catch (_error) {
+      // CA-03 / RNF-08 / RNF-10: Ante fallo de almacenamiento se hace ROLLBACK y se conserva el estado previo
+      return {
+        exito: false,
+        statusCode: 500,
+        codigo: 'ERROR_CONFIGURAR_CONDICIONES',
+        mensaje:
+          'No fue posible guardar las condiciones del curso debido a un error de almacenamiento. Se conservó el estado anterior sin crear registros parciales; intente nuevamente.',
+      };
+    }
   }
 }
 
